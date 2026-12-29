@@ -96,3 +96,17 @@ body {
 .design a { color: var(--color-accent); }
 .design-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .design-panel { width: var(--panel-width); padding: var(--space-3); }
+
+.presentation {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--color-text);
+}
+.presentation img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.presentation-bar { position: absolute; bottom: var(--space-4); left: 50%; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1); transform: translateX(-50%); }
+.presentation:focus-visible { outline: none; }

@@ -6,7 +6,8 @@ import type { ReactNode } from 'react'
 import type { Element, ElementType, FillStyle } from '../scene/types'
 import { isDrawingTool, selectedElements, styleFor, useEditor, type Style } from '../store/editor'
 import { followLink } from '../canvas/navigate'
-import { copyElementLink, editLink } from '../commands'
+import { copyElementLink, editLink, present } from '../commands'
+import { Button } from './Button'
 import { updateElements } from '../scene/scene'
 import { addSelectionToLibrary } from '../store/library'
 import { SegmentedControl } from './SegmentedControl'
@@ -66,6 +67,9 @@ export function PropertiesPanel() {
       {single?.type === 'frame' && (
         <div className="field">
           <TextInput label="Frame name" value={single.text ?? ''} onChange={rename} />
+          <Button size="sm" onClick={present}>
+            Present from here
+          </Button>
         </div>
       )}
       <Swatches label="Stroke" options={STROKES} value={common('stroke')} onChange={(stroke) => setStyle({ stroke })} />

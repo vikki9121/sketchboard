@@ -14,6 +14,8 @@ import { useTheme } from '../store/theme'
 import { useUi } from '../store/ui'
 import { insertImages } from './images'
 import { followLink } from './navigate'
+import { connectShape } from '../commands'
+import type { Direction } from '../scene/flowchart'
 import { angleTo, pivotOf, squareCorner, type Gesture } from './gestures'
 import { linkBadge, render, ROTATE_GAP, SELECT_PAD } from './render'
 import { isShape, textSize } from './text'
@@ -445,6 +447,11 @@ export function CanvasView() {
     const onCommandKey = (event: KeyboardEvent) => {
       const state = useEditor.getState()
       const key = event.key.toLowerCase()
+      if (key.startsWith('arrow') && !event.shiftKey) {
+        // Only taken over when a shape is there to grow from
+        if (connectShape(key.slice(5) as Direction)) event.preventDefault()
+        return
+      }
       const commands: Record<string, () => void> = {
         z: event.shiftKey ? state.redo : state.undo,
         y: state.redo,

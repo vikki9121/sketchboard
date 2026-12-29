@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type DialogName = 'export' | 'reset' | 'palette' | 'link'
+export type DialogName = 'export' | 'reset' | 'palette' | 'link' | 'present'
 export type SidebarTab = 'library' | 'find'
 
 const KEY = 'sketchboard-view'

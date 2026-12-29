@@ -2,8 +2,10 @@
 import { showElement } from './canvas/navigate'
 import { zoomAt } from './canvas/view'
 import { pickDrawing, pickImages, saveDrawing } from './files'
+import { canConnect, connectedNode, type Direction } from './scene/flowchart'
 import { elementLink } from './scene/link'
-import { useEditor } from './store/editor'
+import { slidesOf } from './scene/slides'
+import { selectedElements, useEditor } from './store/editor'
 import { addSelectionToLibrary } from './store/library'
 import { useTheme } from './store/theme'
 import { useToast } from './store/toast'
@@ -18,6 +20,37 @@ export const BACKGROUNDS = [
   { value: 'paper-2', label: 'Orange' },
   { value: 'paper-6', label: 'Pink' },
 ]
+
+/** The one selected shape a flowchart can grow from, if there is one. */
+function flowchartSource() {
+  const [source, ...more] = selectedElements(useEditor.getState())
+  return source && !more.length && canConnect(source) ? source : undefined
+}
+
+/** Adds a connected shape beside the selected one and selects it, ready to carry on. */
+export function connectShape(direction: Direction): boolean {
+  const source = flowchartSource()
+  if (!source) return false
+  const state = useEditor.getState()
+  const { node, arrow } = connectedNode(state.elements, source, direction)
+  state.apply((elements) => [...elements, arrow, node])
+  const { view, select } = useEditor.getState()
+  const x = (node.x + view.scrollX) * view.zoom
+  const y = (node.y + view.scrollY) * view.zoom
+  const seen =
+    x >= 0 && y >= 0 && x + node.width * view.zoom <= window.innerWidth && y + node.height * view.zoom <= window.innerHeight
+  if (seen) select([node.id])
+  else showElement(node.id)
+  return true
+}
+
+export function present() {
+  useEditor.getState().finishText()
+  if (!slidesOf(useEditor.getState().elements).length) {
+    return useToast.getState().show('Draw a frame first: each frame is one slide.', 'error')
+  }
+  useUi.getState().openDialog('present')
+}
 
 export interface Command {
   label: string
@@ -82,6 +115,13 @@ export function getCommands(): Command[] {
     { label: 'Open a file', shortcut: 'Ctrl+O', run: pickDrawing },
     { label: 'Save to file', shortcut: 'Ctrl+S', run: saveDrawing },
     { label: 'Export image', shortcut: 'Ctrl+Shift+E', run: openExport },
+    { label: 'Present frames', run: present },
+    ...(['right', 'down', 'left', 'up'] as const).map((direction) => ({
+      label: `Flowchart: connect a new shape ${direction}`,
+      shortcut: `Ctrl+${direction}`,
+      disabled: !flowchartSource(),
+      run: () => void connectShape(direction),
+    })),
     { label: 'Find on canvas', shortcut: 'Ctrl+F', run: openFind },
     { label: 'Open library', run: () => ui.openSidebar('library') },
     { label: 'Add selection to library', disabled: !some, run: addSelectionToLibrary },

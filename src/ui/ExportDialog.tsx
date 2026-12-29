@@ -1,8 +1,9 @@
 import { Copy, Download } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { renderImage, toPng, toSvg, type ExportInput, type ExportOptions } from '../export/image'
+import { renderImage, toPdf, toPng, toSvg, type ExportInput, type ExportOptions } from '../export/image'
 import { defaultName, download, safeName } from '../files'
-import { selectedElements, useEditor } from '../store/editor'
+import { slidesOf } from '../scene/slides'
+import { copyable, selectedElements, useEditor } from '../store/editor'
 import { useToast } from '../store/toast'
 import { useTheme } from '../store/theme'
 import { Button } from './Button'
@@ -20,7 +21,8 @@ const isDarkNow = () => {
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const state = useEditor()
   const selected = selectedElements(state)
-  const [format, setFormat] = useState<'png' | 'svg'>('png')
+  const [format, setFormat] = useState<'png' | 'svg' | 'pdf'>('png')
+  const [perFrame, setPerFrame] = useState(true)
   const [name, setName] = useState(defaultName)
   const [scale, setScale] = useState(1)
   const [withBackground, setBackground] = useState(true)
@@ -32,8 +34,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
   const { elements, files, background } = state
   const empty = !elements.some((el) => !el.isDeleted)
-  const input: ExportInput = { elements: onlySelection ? selected : elements, files, background }
+  const input: ExportInput = { elements: onlySelection ? copyable(state) : elements, files, background }
   const options: ExportOptions = { scale, withBackground, dark, embed }
+  const frames = slidesOf(input.elements).length
 
   useEffect(() => {
     let stale = false
@@ -50,7 +53,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     const blob =
       format === 'png'
         ? await toPng(input, options)
-        : new Blob([await toSvg(input, options)], { type: 'image/svg+xml' })
+        : format === 'pdf'
+          ? await toPdf(input, options, perFrame)
+          : new Blob([await toSvg(input, options)], { type: 'image/svg+xml' })
     download(blob, `${safeName(name)}.${format}`)
   }
 
@@ -74,6 +79,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             options={[
               { value: 'png', label: 'PNG' },
               { value: 'svg', label: 'SVG' },
+              { value: 'pdf', label: 'PDF' },
             ]}
           />
           <TextInput label="File name" value={name} onChange={setName} />
@@ -83,19 +89,22 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             onChange={setScale}
             options={[1, 1.25, 2, 3].map((value) => ({ value, label: `${value}x` }))}
           />
-          <Toggle label="Background" checked={withBackground} onChange={setBackground} />
+          {format !== 'pdf' && <Toggle label="Background" checked={withBackground} onChange={setBackground} />}
           <Toggle label="Dark mode" checked={dark} onChange={setDark} />
-          <Toggle label="Include drawing data" checked={embed} onChange={setEmbed} />
+          {format !== 'pdf' && <Toggle label="Include drawing data" checked={embed} onChange={setEmbed} />}
+          {format === 'pdf' && frames > 0 && <Toggle label="One page per frame" checked={perFrame} onChange={setPerFrame} />}
           {selected.length > 0 && <Toggle label="Only the selection" checked={onlySelection} onChange={setOnlySelection} />}
           <div className="export-actions">
             <Button variant="primary" disabled={empty} onClick={() => save().catch(failed)}>
               <Download size={16} />
               Download {format.toUpperCase()}
             </Button>
-            <Button disabled={empty} onClick={() => copy().catch(() => show('This browser would not copy the picture.', 'error'))}>
-              <Copy size={16} />
-              Copy
-            </Button>
+            {format !== 'pdf' && (
+              <Button disabled={empty} onClick={() => copy().catch(() => show('This browser would not copy the picture.', 'error'))}>
+                <Copy size={16} />
+                Copy
+              </Button>
+            )}
           </div>
         </div>
       </div>

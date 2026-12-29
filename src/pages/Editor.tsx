@@ -1,5 +1,5 @@
 import {
-  Command, Copy, Download, FolderOpen, Group, ImagePlus, Lock, LockOpen, Menu as MenuIcon, Minus, Monitor, Moon,
+  Command, Copy, Play, Download, FolderOpen, Group, ImagePlus, Lock, LockOpen, Menu as MenuIcon, Minus, Monitor, Moon,
   PaintBucket, PanelRight, PencilRuler, Plus, Redo2, RotateCcw, Save, Search, Sun, SunMoon, Trash2, Undo2, Ungroup, View,
 } from 'lucide-react'
 import { useEffect, type DragEvent, type ReactNode } from 'react'
@@ -10,7 +10,7 @@ import { TextEditor } from '../canvas/TextEditor'
 import { screenToWorld } from '../canvas/view'
 import { isDrawingFile, openDrawing, pickDrawing, pickImages, saveDrawing } from '../files'
 import { startAutosave } from '../persist/autosave'
-import { BACKGROUNDS, editLink, openExport, openFind, openPalette, setZoom } from '../commands'
+import { BACKGROUNDS, editLink, openExport, openFind, openPalette, present, setZoom } from '../commands'
 import { useEditor } from '../store/editor'
 import { insertItem } from '../store/library'
 import { useUi } from '../store/ui'
@@ -23,6 +23,7 @@ import { ExportDialog } from '../ui/ExportDialog'
 import { LinkDialog } from '../ui/LinkDialog'
 import { Menu } from '../ui/Menu'
 import { Minimap } from '../canvas/Minimap'
+import { Presentation } from '../ui/Presentation'
 import { PropertiesPanel } from '../ui/PropertiesPanel'
 import { LIBRARY_DRAG, Sidebar } from '../ui/Sidebar'
 import { Toasts } from '../ui/Toasts'
@@ -94,6 +95,7 @@ export function Editor() {
             { label: 'Save to file', icon: <Save size={16} />, shortcut: 'Ctrl+S', onSelect: saveDrawing },
             { label: 'Export image', icon: <Download size={16} />, shortcut: 'Ctrl+Shift+E', onSelect: openExport },
             { label: 'Insert image', icon: <ImagePlus size={16} />, shortcut: 'I', onSelect: pickImages },
+            { label: 'Present frames', icon: <Play size={16} />, onSelect: present },
             { label: 'Command palette', icon: <Command size={16} />, shortcut: 'Ctrl+/', onSelect: openPalette },
             { label: 'Find on canvas', icon: <Search size={16} />, shortcut: 'Ctrl+F', onSelect: openFind },
             {
@@ -231,6 +233,7 @@ export function Editor() {
 
       {dialog === 'export' && <ExportDialog onClose={close} />}
       {dialog === 'palette' && <CommandPalette onClose={close} />}
+      {dialog === 'present' && <Presentation onClose={close} />}
       {dialog === 'link' && <LinkDialog onClose={close} />}
       {dialog === 'reset' && (
         <Dialog open title="Reset the canvas?" onClose={close}>

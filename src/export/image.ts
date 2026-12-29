@@ -6,9 +6,11 @@ import { drawablesFor, drawElement } from '../canvas/render'
 import { font, layoutText, LINE_HEIGHT } from '../canvas/text'
 import { palette } from '../scene/colour'
 import { toExcalidraw } from '../scene/excalidraw'
-import { FRAME_NAME, unionBounds } from '../scene/geometry'
+import { FRAME_NAME, unionBounds, type Box } from '../scene/geometry'
+import { slidesOf } from '../scene/slides'
 import type { Element, Files, Point } from '../scene/types'
 import { addPngText, svgMetadata, toBase64 } from './embed'
+import { buildPdf, type PdfPage } from './pdf'
 
 const MARGIN = 16
 /** Browsers refuse canvases much larger than this. */
@@ -39,10 +41,11 @@ function areaOf(elements: Element[]) {
   }
 }
 
-export async function renderImage(input: ExportInput, options: ExportOptions): Promise<HTMLCanvasElement> {
+/** `crop` shows just that part of the board; otherwise everything, with a margin. */
+export async function renderImage(input: ExportInput, options: ExportOptions, crop?: Box): Promise<HTMLCanvasElement> {
   await Promise.all([document.fonts.load(font(24)), loadFiles(input.files)])
   const elements = input.elements.filter((el) => !el.isDeleted)
-  const area = areaOf(elements)
+  const area = crop ?? areaOf(elements)
   const scale = Math.min(options.scale, Math.sqrt(MAX_PIXELS / (area.width * area.height)))
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(area.width * scale)
@@ -185,4 +188,46 @@ export async function toSvg(input: ExportInput, options: ExportOptions): Promise
     },
     parts.join(''),
   )
+}
+
+/** A CSS pixel is three quarters of a point. */
+const POINTS = 0.75
+const MAX_PAGE = 14400
+
+async function deflate(bytes: Uint8Array<ArrayBuffer>) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))
+  return new Uint8Array(await new Response(stream).arrayBuffer())
+}
+
+async function pdfPage(input: ExportInput, options: ExportOptions, crop?: Box): Promise<PdfPage> {
+  // A page cannot be see-through, and twice the pixels keeps lines sharp when zoomed or printed
+  const canvas = await renderImage(input, { ...options, scale: options.scale * 2, withBackground: true }, crop)
+  const area = crop ?? areaOf(input.elements.filter((el) => !el.isDeleted))
+  const rgba = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+  const rgb = new Uint8Array(canvas.width * canvas.height * 3)
+  for (let from = 0, to = 0; from < rgba.length; from += 4) {
+    rgb[to++] = rgba[from]
+    rgb[to++] = rgba[from + 1]
+    rgb[to++] = rgba[from + 2]
+  }
+  const points = Math.min(POINTS, MAX_PAGE / Math.max(area.width, area.height))
+  return {
+    width: area.width * points,
+    height: area.height * points,
+    pixelWidth: canvas.width,
+    pixelHeight: canvas.height,
+    data: await deflate(rgb),
+  }
+}
+
+/** The whole drawing on one page, or one page for each frame. */
+export async function toPdf(input: ExportInput, options: ExportOptions, perFrame: boolean): Promise<Blob> {
+  const frames = perFrame ? slidesOf(input.elements) : []
+  const pages: PdfPage[] = []
+  if (frames.length) {
+    const content = { ...input, elements: input.elements.filter((el) => el.type !== 'frame') }
+    // One at a time, so that only one large canvas is held
+    for (const frame of frames) pages.push(await pdfPage(content, options, frame))
+  } else pages.push(await pdfPage(input, options))
+  return new Blob([buildPdf(pages)], { type: 'application/pdf' })
 }
