@@ -140,6 +140,15 @@ export function Editor() {
             { label: 'Reset the canvas', icon: <RotateCcw size={16} />, destructive: true, onSelect: () => openDialog('reset') },
           ]}
         />
+        <button
+          type="button"
+          className="tool-button card"
+          aria-label="Open a file"
+          data-tooltip="Open a file (Ctrl+O)"
+          onClick={pickDrawing}
+        >
+          <FolderOpen size={20} />
+        </button>
       </div>
 
       <div className="top-right">
@@ -192,10 +201,6 @@ export function Editor() {
             <br />
             Pick a shape, then drag to draw it.
           </p>
-          <Button variant="primary" onClick={pickDrawing}>
-            <FolderOpen size={16} />
-            Open a file
-          </Button>
         </div>
       )}
 

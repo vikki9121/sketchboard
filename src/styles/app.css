@@ -26,9 +26,9 @@ body {
   background: var(--color-surface);
 }
 /* Menus and tooltips open over the properties panel */
-.top-left { top: var(--space-4); left: var(--space-4); z-index: 3; }
+.top-left { top: var(--space-4); left: var(--space-4); z-index: 3; display: flex; align-items: flex-start; gap: var(--space-2); }
 /* The full-width strip lets the toolbar wrap; only the toolbar itself takes clicks */
-.top-centre { top: var(--space-4); left: 72px; right: 72px; display: flex; justify-content: center; pointer-events: none; }
+.top-centre { top: var(--space-4); left: 112px; right: 112px; display: flex; justify-content: center; pointer-events: none; }
 .top-centre > * { pointer-events: auto; }
 .top-centre { z-index: 2; }
 .bottom-left { bottom: var(--space-4); left: var(--space-4); display: flex; gap: var(--space-2); }
@@ -56,6 +56,11 @@ body {
 }
 .text-editor:focus-visible { outline: none; }
 
+/* Narrow windows: give up exact centring to keep the toolbar on one row */
+@media (min-width: 721px) and (max-width: 900px) {
+  .top-centre { right: 60px; }
+}
+
 /* The open sidebar must not cover the end of the toolbar */
 @media (min-width: 721px) {
   .editor:has(.sidebar) .top-centre { right: calc(var(--sidebar-width) + var(--space-3)); }
@@ -82,7 +87,6 @@ body {
   pointer-events: none;
   user-select: none;
 }
-.welcome .button { margin-top: var(--space-4); font-family: var(--font-sans); pointer-events: auto; }
 .welcome h1 { margin: 0; color: var(--color-text); font-size: 64px; line-height: 1; }
 .welcome p { margin: var(--space-2) 0 0; font-size: 24px; line-height: var(--leading-xl); }
 
