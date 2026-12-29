@@ -4,17 +4,22 @@ export type ElementType =
 
 export type FillStyle = 'hachure' | 'cross-hatch' | 'solid'
 
+export interface Point {
+  x: number
+  y: number
+}
+
 export interface Element {
   id: string
   type: ElementType
-  /** Top left, in world coordinates. */
+  /** Top left of the unrotated box, in world coordinates. */
   x: number
   y: number
   width: number
   height: number
   /** Radians, around the centre. */
   angle: number
-  /** A token name such as 'ink-1', or a CSS colour. */
+  /** A token name such as 'ink-1' or 'tint-2', or a CSS colour. */
   stroke: string
   fill: string
   fillStyle: FillStyle
@@ -25,7 +30,15 @@ export interface Element {
   seed: number
   version: number
   isDeleted: boolean
+  /** Innermost group first. */
   groupIds: string[]
+  /** Arrows, lines and free-draw: relative to x and y. */
+  points?: Point[]
+  /** Text and sticky notes. */
+  text?: string
+  fontSize?: number
+  /** Rectangles and diamonds. */
+  rounded?: boolean
 }
 
 export interface AppState {
@@ -41,9 +54,4 @@ export interface Scene {
   elements: Element[]
   appState: AppState
   files: Record<string, { mimeType: string; dataURL: string }>
-}
-
-export interface Point {
-  x: number
-  y: number
 }

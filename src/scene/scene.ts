@@ -38,35 +38,103 @@ export function createElement(type: ElementType, from: Point, to: Point, overrid
   }
 }
 
+/** Box and relative points for a path given in world coordinates. */
+export function fitPoints(world: Point[]) {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const p of world) {
+    minX = Math.min(minX, p.x)
+    minY = Math.min(minY, p.y)
+    maxX = Math.max(maxX, p.x)
+    maxY = Math.max(maxY, p.y)
+  }
+  return {
+    x: minX,
+    y: minY,
+    width: maxX - minX,
+    height: maxY - minY,
+    points: world.map((p) => ({ x: p.x - minX, y: p.y - minY })),
+  }
+}
+
+/** An arrow, line or free-draw stroke from points in world coordinates. */
+export function createPath(type: ElementType, world: Point[], overrides: Partial<Element> = {}): Element {
+  const box = fitPoints(world)
+  return { ...createElement(type, box, box, overrides), ...box }
+}
+
 export function addElement(elements: Element[], element: Element): Element[] {
   return [...elements, element]
 }
 
-export function moveElement(elements: Element[], id: string, dx: number, dy: number): Element[] {
-  return elements.map((el) =>
-    el.id === id ? { ...el, x: el.x + dx, y: el.y + dy, version: el.version + 1 } : el,
-  )
+export function updateElements(
+  elements: Element[],
+  ids: readonly string[],
+  change: (el: Element) => Partial<Element>,
+): Element[] {
+  const wanted = new Set(ids)
+  return elements.map((el) => (wanted.has(el.id) ? { ...el, ...change(el), version: el.version + 1 } : el))
 }
 
-export function deleteElement(elements: Element[], id: string): Element[] {
-  return elements.map((el) => (el.id === id ? { ...el, isDeleted: true, version: el.version + 1 } : el))
+export const moveElements = (elements: Element[], ids: readonly string[], dx: number, dy: number) =>
+  updateElements(elements, ids, (el) => ({ x: el.x + dx, y: el.y + dy }))
+
+export const deleteElements = (elements: Element[], ids: readonly string[]) =>
+  updateElements(elements, ids, () => ({ isDeleted: true }))
+
+/** Selecting any member of a group selects the whole outermost group. */
+export function expandGroups(elements: Element[], ids: readonly string[]): string[] {
+  const wanted = new Set(ids)
+  const groups = new Set(elements.filter((el) => wanted.has(el.id)).map((el) => el.groupIds.at(-1)))
+  groups.delete(undefined)
+  return elements
+    .filter((el) => !el.isDeleted && (wanted.has(el.id) || groups.has(el.groupIds.at(-1))))
+    .map((el) => el.id)
 }
 
-/** The topmost element under the point. The whole box counts, so thin outlines are easy to pick up. */
-export function hitTest(elements: Element[], point: Point, tolerance = 0): Element | null {
-  for (let i = elements.length - 1; i >= 0; i--) {
-    const el = elements[i]
-    if (
-      !el.isDeleted &&
-      point.x >= el.x - tolerance &&
-      point.x <= el.x + el.width + tolerance &&
-      point.y >= el.y - tolerance &&
-      point.y <= el.y + el.height + tolerance
-    ) {
-      return el
-    }
+export function groupElements(elements: Element[], ids: readonly string[]): Element[] {
+  if (ids.length < 2) return elements
+  const group = crypto.randomUUID()
+  return updateElements(elements, ids, (el) => ({ groupIds: [...el.groupIds, group] }))
+}
+
+export const ungroupElements = (elements: Element[], ids: readonly string[]) =>
+  updateElements(elements, ids, (el) => ({ groupIds: el.groupIds.slice(0, -1) }))
+
+/** Copies with new ids and new group ids, shifted by `offset`. */
+export function cloneElements(sources: Element[], offset: Point): Element[] {
+  const groups = new Map<string, string>()
+  const regroup = (id: string) => groups.get(id) ?? groups.set(id, crypto.randomUUID()).get(id)!
+  return sources.map((el) => ({
+    ...el,
+    id: crypto.randomUUID(),
+    x: el.x + offset.x,
+    y: el.y + offset.y,
+    version: 1,
+    groupIds: el.groupIds.map(regroup),
+  }))
+}
+
+export type LayerMove = 'front' | 'forward' | 'backward' | 'back'
+
+export function reorder(elements: Element[], ids: readonly string[], move: LayerMove): Element[] {
+  const wanted = new Set(ids)
+  const chosen = (el: Element) => wanted.has(el.id)
+  if (move === 'front') return [...elements.filter((el) => !chosen(el)), ...elements.filter(chosen)]
+  if (move === 'back') return [...elements.filter(chosen), ...elements.filter((el) => !chosen(el))]
+
+  const next = [...elements]
+  const step = move === 'forward' ? 1 : -1
+  // Walk from the end being moved towards, so neighbours in the selection do not leapfrog each other
+  for (let i = step > 0 ? next.length - 2 : 1; i >= 0 && i < next.length; i -= step) {
+    if (!chosen(next[i])) continue
+    let j = i + step
+    while (next[j]?.isDeleted) j += step
+    if (next[j] && !chosen(next[j])) [next[i], next[j]] = [next[j], next[i]]
   }
-  return null
+  return next
 }
 
 export function serialize(scene: Scene): string {
@@ -78,15 +146,22 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
-function isElement(value: unknown): value is Element {
+const PATHS = ['arrow', 'line', 'freedraw']
+
+export function isElement(value: unknown): value is Element {
   if (!isObject(value)) return false
   const numbers = ['x', 'y', 'width', 'height', 'angle', 'strokeWidth', 'roughness', 'opacity', 'seed', 'version']
   const strings = ['id', 'type', 'stroke', 'fill', 'fillStyle']
+  const { type, points, text, fontSize } = value
+  const validPoints =
+    Array.isArray(points) && points.length > 1 && points.every((p) => isObject(p) && isNumber(p.x) && isNumber(p.y))
   return (
     numbers.every((key) => isNumber(value[key])) &&
     strings.every((key) => typeof value[key] === 'string') &&
     typeof value.isDeleted === 'boolean' &&
-    Array.isArray(value.groupIds)
+    Array.isArray(value.groupIds) &&
+    (!PATHS.includes(type as string) || validPoints) &&
+    ((type !== 'text' && type !== 'sticky') || (typeof text === 'string' && isNumber(fontSize)))
   )
 }
 
