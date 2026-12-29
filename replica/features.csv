@@ -1,5 +1,5 @@
 feature,area,priority,original,clone,notes
-Infinite canvas with pan and zoom,canvas,must,yes,no,
+Infinite canvas with pan and zoom,canvas,must,yes,yes,
 Rectangle diamond and ellipse shapes,drawing,must,yes,no,
 Arrows and lines with arrowheads,drawing,must,yes,no,
 Arrows bind to shapes and follow when moved,drawing,must,yes,no,
@@ -13,13 +13,13 @@ Copy paste and duplicate,editing,must,yes,no,
 Properties panel (stroke fill width roughness opacity),styling,must,yes,no,
 Hand-drawn rendering style,styling,must,yes,no,use own rendering and font; do not ship their font
 Keyboard shortcuts for every tool,editing,must,yes,no,reviews name this as a top strength
-Autosave to browser storage,persistence,must,yes,no,docs warn storage is not permanent
+Autosave to browser storage,persistence,must,yes,yes,docs warn storage is not permanent
 Save and open file (.excalidraw JSON),persistence,must,yes,no,
 Export PNG,export,must,yes,no,
 Export SVG,export,must,yes,no,
 Copy image to clipboard,export,must,yes,no,
-No account needed to start,onboarding,must,yes,no,
-Dark mode,styling,should,yes,no,
+No account needed to start,onboarding,must,yes,yes,
+Dark mode,styling,should,yes,yes,
 Insert image onto canvas,drawing,should,yes,no,
 Shape library (personal),library,should,yes,no,free keeps it in the browser
 Import and export library file,library,should,yes,no,
