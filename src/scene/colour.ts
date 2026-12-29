@@ -29,6 +29,7 @@ export function mix(a: string, b: string, percent: number): string {
 export function resolveColour(value: string, p: Palette): string {
   if (value === 'bg') return p.bg
   if (value === 'surface') return p.surface
+  if (value === 'accent') return p.accent
   const match = /^(ink|tint|paper)-([1-6])$/.exec(value)
   if (!match) return value
   const ink = p.inks[Number(match[2]) - 1]
