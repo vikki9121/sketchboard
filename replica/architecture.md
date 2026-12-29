@@ -96,8 +96,8 @@ page is hidden. A stored record that cannot be read is copied to a backup key be
 | 2 | Diamond, ellipse, line, arrow, free-draw, text, sticky, eraser, resize and rotate, multi-select and group, undo/redo, copy/paste/duplicate, properties panel, lock tool, all tool shortcuts |
 | 3 | Save and open a file, export PNG and SVG, copy image, export dialog, arrow binding, text inside shapes, images, reset canvas, canvas background |
 | 4 | Library (with import/export), command palette, find, links, frames, grid and snap, minimap, offline (PWA) |
-| 5 | Sharing and live collaboration with end-to-end encryption. Needs a server, so it breaks "static only": decide first |
 | Later | Remaining `could` rows |
+| 5 | Sharing and live collaboration with end-to-end encryption. Kept for last (decided 2026-12-29). Needs a server, so it breaks "static only": decide first |
 
 A phase starts only when asked for.
 
