@@ -168,6 +168,12 @@ describe('serialise, restore, clipboard', () => {
     expect(restore(serialize(scene))?.scene.elements).toEqual([])
   })
 
+  it('does not store a text box with nothing in it', () => {
+    const scene = createScene()
+    scene.elements = [{ ...text, text: '  ' }]
+    expect(restore(serialize(scene))?.scene.elements).toEqual([])
+  })
+
   it('rejects what it cannot read', () => {
     expect(restore('not json')).toBeNull()
     expect(restore('null')).toBeNull()

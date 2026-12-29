@@ -138,7 +138,9 @@ export function reorder(elements: Element[], ids: readonly string[], move: Layer
 }
 
 export function serialize(scene: Scene): string {
-  return JSON.stringify({ ...scene, elements: scene.elements.filter((el) => !el.isDeleted) })
+  // A text box still being typed in may be empty; stored, it would be an invisible object
+  const kept = scene.elements.filter((el) => !el.isDeleted && !(el.type === 'text' && !el.text?.trim()))
+  return JSON.stringify({ ...scene, elements: kept })
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
