@@ -4,7 +4,7 @@ test('a rectangle survives a reload', async ({ page }) => {
   await page.goto('/')
   const editor = page.locator('.editor')
   const welcome = page.getByRole('heading', { name: 'Sketchboard' })
-  const remove = page.getByRole('toolbar').getByRole('button', { name: /^Delete/ })
+  const remove = page.getByRole('button', { name: 'Delete', exact: true })
   await expect(editor).toHaveAttribute('data-save-state', 'saved')
   await expect(welcome).toBeVisible()
 
@@ -21,9 +21,9 @@ test('a rectangle survives a reload', async ({ page }) => {
   await expect(welcome).toBeHidden()
 
   // It is where it was drawn: clicking inside selects it, so Delete turns on
-  await expect(remove).toBeDisabled()
+  await expect(remove).toBeHidden()
   await page.mouse.click(400, 300)
-  await expect(remove).toBeEnabled()
+  await expect(remove).toBeVisible()
   await remove.click()
   await expect(welcome).toBeVisible()
 })
