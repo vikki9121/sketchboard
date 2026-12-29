@@ -1,18 +1,18 @@
 feature,area,priority,original,clone,notes
 Infinite canvas with pan and zoom,canvas,must,yes,yes,
-Rectangle diamond and ellipse shapes,drawing,must,yes,no,
-Arrows and lines with arrowheads,drawing,must,yes,no,
+Rectangle diamond and ellipse shapes,drawing,must,yes,yes,
+Arrows and lines with arrowheads,drawing,must,yes,yes,
 Arrows bind to shapes and follow when moved,drawing,must,yes,no,
-Free-draw pencil,drawing,must,yes,no,
+Free-draw pencil,drawing,must,yes,yes,
 Text elements and text inside shapes,drawing,must,yes,no,
-Eraser tool,drawing,must,yes,no,
-Select move resize and rotate,editing,must,yes,no,
-Multi-select and group,editing,must,yes,no,
-Undo and redo,editing,must,yes,no,
-Copy paste and duplicate,editing,must,yes,no,
-Properties panel (stroke fill width roughness opacity),styling,must,yes,no,
-Hand-drawn rendering style,styling,must,yes,no,use own rendering and font; do not ship their font
-Keyboard shortcuts for every tool,editing,must,yes,no,reviews name this as a top strength
+Eraser tool,drawing,must,yes,yes,
+Select move resize and rotate,editing,must,yes,yes,
+Multi-select and group,editing,must,yes,yes,
+Undo and redo,editing,must,yes,yes,
+Copy paste and duplicate,editing,must,yes,yes,
+Properties panel (stroke fill width roughness opacity),styling,must,yes,yes,
+Hand-drawn rendering style,styling,must,yes,yes,use own rendering and font; do not ship their font
+Keyboard shortcuts for every tool,editing,must,yes,yes,reviews name this as a top strength
 Autosave to browser storage,persistence,must,yes,yes,docs warn storage is not permanent
 Save and open file (.excalidraw JSON),persistence,must,yes,no,
 Export PNG,export,must,yes,no,
@@ -43,8 +43,8 @@ Hosted collab and share backend and its users,sharing,could,yes,skip,you run you
 Voice hangouts and screen sharing,plus,could,yes,skip,Plus realtime infra
 Excalidraw+ billing and team workspace admin,plus,could,yes,skip,commercial layer for a paid product
 Brand name logo and hand-drawn font assets,branding,could,yes,skip,belong to the original; use your own
-Sticky note tool,drawing,should,yes,no,seen in toolbar 2026-12-29
-Lock tool (keep selected tool active),editing,should,yes,no,seen in toolbar
+Sticky note tool,drawing,should,yes,yes,seen in toolbar 2026-12-29
+Lock tool (keep selected tool active),editing,should,yes,yes,seen in toolbar
 Minimap,navigation,could,yes,no,seen bottom-left
 Web embed element,drawing,could,yes,no,seen in More tools
 Draw to shape (turn a sketch into a shape),drawing,could,yes,no,seen in More tools

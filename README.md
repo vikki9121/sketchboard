@@ -13,13 +13,28 @@ npm run dev
 
 Open the address it prints. The component page is at `/design`.
 
+| Tool | Keys |
+| --- | --- |
+| Hand, Select | `H`, `V` or `1` |
+| Rectangle, Diamond, Ellipse | `R` or `2`, `D` or `3`, `O` or `4` |
+| Arrow, Line, Draw | `A` or `5`, `L` or `6`, `P` or `7` |
+| Text, Sticky note, Eraser | `T` or `8`, `N` or `9`, `E` or `0` |
+| Keep the tool after using it | `Q` |
+
 | Action | How |
 | --- | --- |
-| Rectangle | `R` or `2`, then drag |
-| Select and move | `V` or `1`, then click or drag |
-| Delete | `Delete` or `Backspace`, or the bin button |
-| Pan | Hold `Space` and drag, the hand tool (`H`), or middle-button drag |
+| Edit text or a sticky note | Double-click it; `Esc` or `Ctrl+Enter` to finish |
+| Select several | Drag a box around them, `Shift`+click, or `Ctrl+A` |
+| Resize, rotate | Drag the handles; `Shift` keeps proportions or snaps the angle |
+| Undo, redo | `Ctrl+Z`, `Ctrl+Shift+Z` or `Ctrl+Y` |
+| Copy, cut, paste, duplicate | `Ctrl+C`, `Ctrl+X`, `Ctrl+V`, `Ctrl+D` |
+| Group, ungroup | `Ctrl+G`, `Ctrl+Shift+G` |
+| Layer order | `Ctrl+[` and `Ctrl+]`; add `Shift` to go to the back or front |
+| Delete | `Delete` or `Backspace` |
+| Pan | Hold `Space` and drag, the hand tool, or middle-button drag |
 | Zoom | Mouse wheel or pinch |
+
+On a Mac, use `Cmd` for `Ctrl`.
 
 Drawings are saved in this browser only. Clearing site data deletes them.
 

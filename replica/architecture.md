@@ -40,7 +40,11 @@ interface Element {
   seed: number         // keeps the sketchy stroke stable between redraws
   version: number      // bumped on every change
   isDeleted: boolean
-  groupIds: string[]
+  groupIds: string[]   // innermost group first
+  points?: { x: number; y: number }[]  // arrow, line, freedraw: relative to x and y
+  text?: string        // text and sticky
+  fontSize?: number    // text and sticky
+  rounded?: boolean    // rectangle and diamond
 }
 
 interface Scene {
@@ -54,7 +58,9 @@ interface Scene {
 
 - Screen position = `(world + scroll) * zoom`.
 - Colours are stored as token names so a drawing stays readable when the theme changes.
-- Points (arrows, lines, free-draw), text content and bindings are added to `Element` in the phase that needs them.
+- Arrow bindings and text inside shapes are added to `Element` in the phase that needs them.
+- Colours may also be `tint-1`..`tint-6`: the ink mixed into the background.
+- Undo keeps earlier element arrays in memory (100 steps); history is not saved.
 - Deleted elements are not written to storage.
 
 ## 3. Modules
