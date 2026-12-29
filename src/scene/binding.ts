@@ -5,7 +5,7 @@ import type { Element, ElementType, Point } from './types'
 /** Space left between an arrow's tip and what it points at. */
 export const BIND_GAP = 6
 
-const BINDABLE: ElementType[] = ['rectangle', 'diamond', 'ellipse', 'sticky', 'text', 'image']
+const BINDABLE: ElementType[] = ['rectangle', 'diamond', 'ellipse', 'sticky', 'text', 'image', 'embed']
 
 // Anywhere on the shape counts, filled or not
 const covers = (el: Element, point: Point, reach: number) => touches({ ...el, fill: 'solid' }, point, reach)

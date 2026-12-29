@@ -11,6 +11,7 @@ import { slidesOf } from '../scene/slides'
 import type { Element, Files, Point } from '../scene/types'
 import { addPngText, svgMetadata, toBase64 } from './embed'
 import { buildPdf, type PdfPage } from './pdf'
+import { buildPptx, type Slide } from './pptx'
 
 const MARGIN = 16
 /** Browsers refuse canvases much larger than this. */
@@ -108,6 +109,14 @@ function elementMarkup(el: Element, files: Files, colour: ReturnType<typeof colo
       tag('rect', { width: el.width, height: el.height, fill: 'none', stroke }) +
       tag('text', { x: 0, y: -6, fill: stroke, 'font-family': 'Inter, sans-serif', 'font-size': el.fontSize! }, escape(el.text ?? ''))
     inner = tag('g', { opacity: 0.5 }, inner)
+  } else if (el.type === 'embed') {
+    inner =
+      tag('rect', { width: el.width, height: el.height, fill: 'none', stroke, 'stroke-dasharray': '6 4' }) +
+      tag(
+        'text',
+        { x: el.width / 2, y: el.height / 2, fill: stroke, 'font-family': 'Inter, sans-serif', 'font-size': 14, 'text-anchor': 'middle' },
+        escape(el.link ?? ''),
+      )
   } else if (el.type === 'freedraw') {
     inner = tag('path', {
       d: pencilPath(el.points!),
@@ -230,4 +239,26 @@ export async function toPdf(input: ExportInput, options: ExportOptions, perFrame
     for (const frame of frames) pages.push(await pdfPage(content, options, frame))
   } else pages.push(await pdfPage(input, options))
   return new Blob([buildPdf(pages)], { type: 'application/pdf' })
+}
+
+/** One slide for the whole drawing, or one for each frame. */
+export async function toPptx(input: ExportInput, options: ExportOptions, perFrame: boolean): Promise<Blob> {
+  const colours = palette(options.dark)
+  const hex = (value: string) => value.replace('#', '').slice(0, 6)
+  const back = colourOf(colours)(input.background)!
+  const background = /^#[0-9a-f]{6}$/i.test(back) ? hex(back) : hex(colours.bg)
+  const frames = perFrame ? slidesOf(input.elements) : []
+  const content = frames.length ? { ...input, elements: input.elements.filter((el) => el.type !== 'frame') } : input
+  const slides: Slide[] = []
+  for (const crop of frames.length ? frames : [undefined]) {
+    const canvas = await renderImage(content, { ...options, scale: options.scale * 2, withBackground: true }, crop)
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The picture is too large to export'))), 'image/png'),
+    )
+    slides.push({ png: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height, background })
+  }
+  // Text, page, then the inks as accent colours
+  const theme = [colours.inks[0], colours.bg, colours.inks[0], colours.surface, ...colours.inks].map(hex)
+  const type = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+  return new Blob([buildPptx(slides, theme)], { type })
 }

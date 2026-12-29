@@ -1,6 +1,6 @@
 export type ElementType =
   | 'rectangle' | 'diamond' | 'ellipse' | 'arrow' | 'line'
-  | 'freedraw' | 'text' | 'sticky' | 'image' | 'frame'
+  | 'freedraw' | 'text' | 'sticky' | 'image' | 'frame' | 'embed'
 
 export type FillStyle = 'hachure' | 'cross-hatch' | 'solid'
 

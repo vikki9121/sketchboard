@@ -4,6 +4,7 @@
  * checked against a specification. Reading therefore accepts anything that is missing.
  */
 import { palette, resolveColour } from './colour'
+import { embedLink } from './embed'
 import { elementsWithin } from './geometry'
 import { safeLink } from './link'
 import { createElement, fitPoints, readFiles } from './scene'
@@ -89,7 +90,7 @@ export function toExcalidraw({ elements, files, background }: Drawing): string {
   const out = live.flatMap((el): object[] => {
     if (el.type === 'text') return [text(el, el.id, null)]
     const shape = {
-      ...base(el, el.type === 'sticky' ? 'rectangle' : el.type),
+      ...base(el, el.type === 'sticky' ? 'rectangle' : el.type === 'embed' ? 'embeddable' : el.type),
       ...(el.type === 'frame' && { name: el.text ?? null }),
       ...(el.type === 'sticky' && { strokeColor: 'transparent', customData: { sketchboard: 'sticky' } }),
       ...(el.points && { points: el.points.map((q) => [q.x - el.points![0].x, q.y - el.points![0].y]) }),
@@ -140,7 +141,7 @@ const isObject = (value: unknown): value is Raw => typeof value === 'object' && 
 const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback)
 const str = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
 
-const TYPES: ElementType[] = ['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'freedraw', 'text', 'image', 'frame']
+const TYPES: ElementType[] = ['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'freedraw', 'text', 'image', 'frame', 'embed']
 const FILLS: FillStyle[] = ['hachure', 'cross-hatch', 'solid']
 
 /** Returns null when the text is not an .excalidraw file. Element types we do not have are skipped. */
@@ -160,7 +161,7 @@ export function fromExcalidraw(source: string): (Drawing & { skipped: number }) 
   let skipped = 0
 
   for (const item of raw) {
-    let type = item.type as ElementType
+    let type = (item.type === 'embeddable' || item.type === 'iframe' ? 'embed' : item.type) as ElementType
     if (!TYPES.includes(type)) {
       skipped++
       continue
@@ -215,6 +216,10 @@ export function fromExcalidraw(source: string): (Drawing & { skipped: number }) 
     if (type === 'frame') Object.assign(el, { text: str(item.name) ?? 'Frame', fontSize: FRAME_FONT })
     const link = safeLink(String(item.link ?? ''))
     if (link) el.link = link
+    if (type === 'embed' && !embedLink(el.link ?? '')) {
+      skipped++
+      continue
+    }
 
     elements.push(el)
     byId.set(el.id, el)

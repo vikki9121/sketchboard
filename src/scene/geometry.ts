@@ -101,7 +101,7 @@ export function touches(el: Element, point: Point, tolerance: number): boolean {
     const points = el.points ?? []
     return points.some((b, i) => i > 0 && segmentDistance(local, points[i - 1], b) <= tolerance + el.strokeWidth / 2)
   }
-  if (el.type === 'text' || el.type === 'sticky') return inBox(p, el, tolerance)
+  if (el.type === 'text' || el.type === 'sticky' || el.type === 'embed') return inBox(p, el, tolerance)
   if (el.type === 'frame') {
     // Only the border and the name, so that what is inside stays clickable
     const name = { x: el.x, y: el.y - FRAME_NAME, width: Math.min(el.width, (el.text?.length ?? 0) * 8), height: FRAME_NAME }
