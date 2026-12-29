@@ -48,6 +48,7 @@ interface Element {
   startBinding?: string  // arrow: id of the element the end is attached to
   endBinding?: string
   fileId?: string      // image: key in files
+  link?: string        // web address, or '#element:<id>'
 }
 
 interface Scene {
@@ -61,6 +62,8 @@ interface Scene {
 
 - Screen position = `(world + scroll) * zoom`.
 - Colours are stored as token names so a drawing stays readable when the theme changes.
+- A frame's `text` is its name. What lies wholly inside a frame belongs to it; nothing is stored on the elements.
+- The library is stored under its own key as `.excalidrawlib` text. `build/offline.ts` writes the service worker.
 - `text` and `fontSize` on a shape are its label. `appState.background` is the canvas colour.
 - Save writes `.excalidraw`, converted in `src/scene/excalidraw.ts`.
 - Colours may also be `tint-1`..`tint-6`: the ink mixed into the background.
@@ -100,7 +103,7 @@ A phase starts only when asked for.
 
 ## 6. Risks
 
-- **Browser storage is not permanent.** Clearing site data deletes drawings until file save ships (phase 3).
+- **Browser storage is not permanent.** Clearing site data deletes drawings and the library; save or export to keep them.
 - **Two tabs** on the same site share one record: the last save wins.
 - **Hit testing and transforms** get harder with rotation and arrow binding; keep them in `src/scene/` with tests.
 - **File compatibility:** `features.csv` asks for `.excalidraw` JSON in phase 3. `Scene` is Sketchboard's own shape, so

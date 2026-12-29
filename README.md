@@ -19,6 +19,7 @@ Open the address it prints. The component page is at `/design`.
 | Rectangle, Diamond, Ellipse | `R` or `2`, `D` or `3`, `O` or `4` |
 | Arrow, Line, Draw | `A` or `5`, `L` or `6`, `P` or `7` |
 | Text, Sticky note, Eraser | `T` or `8`, `N` or `9`, `E` or `0` |
+| Frame | `F`; moving a frame takes what is inside it |
 | Insert image | `I`, paste, or drop a file on the board |
 | Keep the tool after using it | `Q` |
 
@@ -28,6 +29,11 @@ Open the address it prints. The component page is at `/design`.
 | Attach an arrow | Start or end it on a shape; it follows when the shape moves |
 | Open, save to a file | `Ctrl+O`, `Ctrl+S` |
 | Export PNG or SVG, or copy | `Ctrl+Shift+E` |
+| Command palette | `Ctrl+/` |
+| Find text | `Ctrl+F`; `Enter` and `Shift+Enter` step through |
+| Link to a web address or another element | `Ctrl+K`, then click the round badge to follow it |
+| Grid and snap | `Ctrl+'`; hold `Ctrl` while dragging to place freely |
+| Library, minimap | Button at the top right; main menu, View |
 | Select several | Drag a box around them, `Shift`+click, or `Ctrl+A` |
 | Resize, rotate | Drag the handles; `Shift` keeps proportions or snaps the angle |
 | Undo, redo | `Ctrl+Z`, `Ctrl+Shift+Z` or `Ctrl+Y` |
@@ -47,6 +53,11 @@ Drawings are saved in this browser only, and clearing site data deletes them. Sa
 Save writes an `.excalidraw` file. Open reads that, and also PNG or SVG exports made with **Include drawing data** on.
 Only the top level of the `.excalidraw` format is publicly documented, so the element fields have not been checked
 against a specification or the original app. Dashed strokes, frames and embeds are not supported.
+
+## Offline
+
+A built copy (`npm run build`, then hosted or previewed) keeps itself in the browser and opens without a network.
+The development server does not. Libraries are kept in the browser too; export them to keep a copy.
 
 ## Test
 
