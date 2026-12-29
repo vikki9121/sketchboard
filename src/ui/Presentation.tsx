@@ -1,5 +1,6 @@
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Wand2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Laser } from '../canvas/Laser'
 import { renderImage } from '../export/image'
 import { slidesOf } from '../scene/slides'
 import { useEditor } from '../store/editor'
@@ -16,6 +17,7 @@ export function Presentation({ onClose }: { onClose: () => void }) {
   const [slides] = useState(() => slidesOf(elements))
   const [index, setIndex] = useState(start)
   const [picture, setPicture] = useState<string>()
+  const [laser, setLaser] = useState(false)
   const ref = useRef<HTMLDialogElement>(null)
   const preference = useTheme((s) => s.preference)
   const slide = slides[index]
@@ -54,6 +56,7 @@ export function Presentation({ onClose }: { onClose: () => void }) {
   useEffect(() => ref.current!.focus(), [index])
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key.toLowerCase() === 'k') return setLaser((on) => !on)
     // A focused button keeps Space and Enter for itself
     if ((event.target as HTMLElement).closest('button') && (event.key === ' ' || event.key === 'Enter')) return
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(event.key)) go(1)
@@ -72,7 +75,8 @@ export function Presentation({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       onKeyDown={onKeyDown}
     >
-      {picture && <img src={picture} alt={slide.text ?? 'Frame'} onClick={() => go(1)} />}
+      {picture && <img src={picture} alt={slide.text ?? 'Frame'} draggable={false} onClick={() => !laser && go(1)} />}
+      {laser && <Laser />}
       {/* Clicks leave the focus where it is */}
       <div className="presentation-bar card" onMouseDown={(event) => event.preventDefault()}>
         <button type="button" className="tool-button" aria-label="Previous slide" disabled={index === 0} onClick={() => go(-1)}>
@@ -89,6 +93,15 @@ export function Presentation({ onClose }: { onClose: () => void }) {
           onClick={() => go(1)}
         >
           <ChevronRight size={20} />
+        </button>
+        <button
+          type="button"
+          className="tool-button"
+          aria-label="Laser pointer (K)"
+          aria-pressed={laser}
+          onClick={() => setLaser((on) => !on)}
+        >
+          <Wand2 size={20} />
         </button>
         <button type="button" className="tool-button" aria-label="Stop presenting" onClick={onClose}>
           <X size={20} />

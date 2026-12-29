@@ -121,6 +121,22 @@ export function drawElement(
     return
   }
 
+  if (el.type === 'embed') {
+    // What shows until the page is loaded, and in exported pictures
+    ctx.strokeStyle = stroke
+    ctx.lineWidth = 1
+    ctx.setLineDash([6, 4])
+    ctx.strokeRect(0, 0, el.width, el.height)
+    ctx.setLineDash([])
+    ctx.fillStyle = stroke
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = '14px Inter, sans-serif'
+    ctx.fillText(el.link ?? '', el.width / 2, el.height / 2 - 10, el.width - 16)
+    ctx.fillText('Double-click to load', el.width / 2, el.height / 2 + 12, el.width - 16)
+    return
+  }
+
   if (el.type === 'freedraw') pencil(ctx, el.points!, el.strokeWidth, stroke)
   else if (el.type === 'image') {
     const picture = image(el.fileId ?? '')

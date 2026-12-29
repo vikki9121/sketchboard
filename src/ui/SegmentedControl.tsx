@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useId, type ReactNode } from 'react'
 
 export interface Segment<T> {
@@ -21,15 +22,15 @@ export function SegmentedControl<T extends string | number | boolean>({ label, o
   return (
     <fieldset className="field">
       <legend>
-        {label}
+        {t(label)}
         {value === undefined && <span aria-label="mixed values"> —</span>}
       </legend>
       <div className="segmented">
         {options.map((option) => (
-          <label key={String(option.value)} title={option.label}>
+          <label key={String(option.value)} title={t(option.label)}>
             <input type="radio" name={name} checked={value === option.value} onChange={() => onChange(option.value)} />
-            <span>{option.icon ?? option.label}</span>
-            {option.icon && <span className="visually-hidden">{option.label}</span>}
+            <span>{option.icon ?? t(option.label)}</span>
+            {option.icon && <span className="visually-hidden">{t(option.label)}</span>}
           </label>
         ))}
       </div>

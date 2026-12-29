@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 
@@ -34,8 +35,8 @@ export function Dialog({ open, title, onClose, children }: Props) {
     >
       <div className="dialog-body">
         <header className="dialog-header">
-          <h2 id={titleId}>{title}</h2>
-          <button type="button" className="tool-button" aria-label="Close" onClick={onClose}>
+          <h2 id={titleId}>{t(title)}</h2>
+          <button type="button" className="tool-button" aria-label={t('Close')} onClick={onClose}>
             <X size={20} />
           </button>
         </header>

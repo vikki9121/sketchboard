@@ -1,5 +1,5 @@
 import {
-  Circle, Diamond, Eraser, Frame, Hand, MousePointer2, MoveUpRight, Pencil, Slash, Square, StickyNote, Type,
+  Circle, Diamond, Eraser, Frame, Hand, MousePointer2, MoveUpRight, PaintBucket, Pencil, Slash, Square, StickyNote, Type,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Tool } from './store/editor'
@@ -16,5 +16,6 @@ export const TOOLS: { tool: Tool; label: string; key: string; icon: ReactNode }[
   { tool: 'text', label: 'Text', key: 'T', icon: <Type size={20} /> },
   { tool: 'sticky', label: 'Sticky note', key: 'N', icon: <StickyNote size={20} /> },
   { tool: 'frame', label: 'Frame', key: 'F', icon: <Frame size={20} /> },
+  { tool: 'bucket', label: 'Bucket fill', key: 'B', icon: <PaintBucket size={20} /> },
   { tool: 'eraser', label: 'Eraser', key: 'E', icon: <Eraser size={20} /> },
 ]

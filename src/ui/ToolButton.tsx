@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { ReactNode } from 'react'
 
 interface Props {
@@ -13,7 +14,7 @@ interface Props {
 }
 
 export function ToolButton({ icon, label, shortcut, pressed, locked, disabled, onClick }: Props) {
-  const name = shortcut ? `${label} (${shortcut})` : label
+  const name = shortcut ? `${t(label)} (${shortcut})` : t(label)
   return (
     <button
       type="button"

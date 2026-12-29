@@ -1,6 +1,7 @@
+import { t } from '../i18n'
 import { Copy, Download } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { renderImage, toPdf, toPng, toSvg, type ExportInput, type ExportOptions } from '../export/image'
+import { renderImage, toPdf, toPng, toPptx, toSvg, type ExportInput, type ExportOptions } from '../export/image'
 import { defaultName, download, safeName } from '../files'
 import { slidesOf } from '../scene/slides'
 import { copyable, selectedElements, useEditor } from '../store/editor'
@@ -21,7 +22,9 @@ const isDarkNow = () => {
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const state = useEditor()
   const selected = selectedElements(state)
-  const [format, setFormat] = useState<'png' | 'svg' | 'pdf'>('png')
+  const [format, setFormat] = useState<'png' | 'svg' | 'pdf' | 'pptx'>('png')
+  /** PDF and PowerPoint hold pictures of pages: always with a background, never with drawing data. */
+  const paged = format === 'pdf' || format === 'pptx'
   const [perFrame, setPerFrame] = useState(true)
   const [name, setName] = useState(defaultName)
   const [scale, setScale] = useState(1)
@@ -55,6 +58,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         ? await toPng(input, options)
         : format === 'pdf'
           ? await toPdf(input, options, perFrame)
+          : format === 'pptx'
+            ? await toPptx(input, options, perFrame)
           : new Blob([await toSvg(input, options)], { type: 'image/svg+xml' })
     download(blob, `${safeName(name)}.${format}`)
   }
@@ -69,7 +74,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     <Dialog open title="Export image" onClose={onClose}>
       <div className="export">
         <div className="export-preview">
-          {preview && !empty ? <img src={preview} alt="Preview of the export" /> : <p>Nothing to export yet.</p>}
+          {preview && !empty ? <img src={preview} alt="Preview of the export" /> : <p>{t('Nothing to export yet.')}</p>}
         </div>
         <div className="export-options">
           <SegmentedControl
@@ -80,6 +85,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               { value: 'png', label: 'PNG' },
               { value: 'svg', label: 'SVG' },
               { value: 'pdf', label: 'PDF' },
+              { value: 'pptx', label: 'PPTX' },
             ]}
           />
           <TextInput label="File name" value={name} onChange={setName} />
@@ -89,20 +95,20 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             onChange={setScale}
             options={[1, 1.25, 2, 3].map((value) => ({ value, label: `${value}x` }))}
           />
-          {format !== 'pdf' && <Toggle label="Background" checked={withBackground} onChange={setBackground} />}
+          {!paged && <Toggle label="Background" checked={withBackground} onChange={setBackground} />}
           <Toggle label="Dark mode" checked={dark} onChange={setDark} />
-          {format !== 'pdf' && <Toggle label="Include drawing data" checked={embed} onChange={setEmbed} />}
-          {format === 'pdf' && frames > 0 && <Toggle label="One page per frame" checked={perFrame} onChange={setPerFrame} />}
+          {!paged && <Toggle label="Include drawing data" checked={embed} onChange={setEmbed} />}
+          {paged && frames > 0 && <Toggle label="One page per frame" checked={perFrame} onChange={setPerFrame} />}
           {selected.length > 0 && <Toggle label="Only the selection" checked={onlySelection} onChange={setOnlySelection} />}
           <div className="export-actions">
             <Button variant="primary" disabled={empty} onClick={() => save().catch(failed)}>
               <Download size={16} />
               Download {format.toUpperCase()}
             </Button>
-            {format !== 'pdf' && (
+            {!paged && (
               <Button disabled={empty} onClick={() => copy().catch(() => show('This browser would not copy the picture.', 'error'))}>
                 <Copy size={16} />
-                Copy
+                {t('Copy')}
               </Button>
             )}
           </div>

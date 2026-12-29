@@ -14,6 +14,9 @@ import { SegmentedControl } from './SegmentedControl'
 import { Slider } from './Slider'
 import { Swatches, type Swatch } from './Swatches'
 import { TextInput } from './TextInput'
+import { Toggle } from './Toggle'
+import { useUi } from '../store/ui'
+import { t } from '../i18n'
 
 const HUES = ['Default', 'Orange', 'Green', 'Blue', 'Purple', 'Red']
 const STROKES: Swatch[] = HUES.map((name, i) => ({ value: `ink-${i + 1}`, name }))
@@ -29,7 +32,7 @@ const OUTLINED: ElementType[] = [...SHAPES, 'line', 'arrow']
 
 function Action({ label, icon, onClick }: { label: string; icon: ReactNode; onClick: () => void }) {
   return (
-    <button type="button" className="tool-button" aria-label={label} title={label} onClick={onClick}>
+    <button type="button" className="tool-button" aria-label={t(label)} title={t(label)} onClick={onClick}>
       {icon}
     </button>
   )
@@ -39,6 +42,14 @@ export function PropertiesPanel() {
   const state = useEditor()
   const { tool, defaults, setStyle } = state
   const selected = selectedElements(state)
+  const { shapes, toggle } = useUi()
+  if (!selected.length && tool === 'bucket') {
+    return (
+      <aside className="panel card" aria-label={t('Properties')}>
+        <Swatches label="Fill colour" options={BACKGROUNDS.slice(1)} value={state.defaults.fill} onChange={(fill) => setStyle({ fill })} />
+      </aside>
+    )
+  }
   if (!selected.length && !isDrawingTool(tool)) return null
 
   // With nothing selected the panel shows what the next element will look like
@@ -63,12 +74,12 @@ export function PropertiesPanel() {
     state.apply((elements) => updateElements(elements, [single!.id], () => ({ text })), `name:${single!.id}`)
 
   return (
-    <aside className="panel card" aria-label="Properties">
+    <aside className="panel card" aria-label={t('Properties')}>
       {single?.type === 'frame' && (
         <div className="field">
           <TextInput label="Frame name" value={single.text ?? ''} onChange={rename} />
           <Button size="sm" onClick={present}>
-            Present from here
+            {t('Present from here')}
           </Button>
         </div>
       )}
@@ -123,12 +134,13 @@ export function PropertiesPanel() {
           ]}
         />
       )}
+      {!selected.length && tool === 'freedraw' && <Toggle label="Draw to shape" checked={shapes} onChange={() => toggle('shapes')} />}
       <Slider label="Opacity" value={common('opacity')} onChange={(opacity) => setStyle({ opacity })} />
 
       {selected.length > 0 && (
         <>
-          <div className="field" role="group" aria-label="Layer order">
-            <span>Layer order</span>
+          <div className="field" role="group" aria-label={t('Layer order')}>
+            <span>{t('Layer order')}</span>
             <div className="actions">
               <Action label="Send to back" icon={<ArrowDownToLine size={18} />} onClick={() => state.layer('back')} />
               <Action label="Send backward" icon={<ArrowDown size={18} />} onClick={() => state.layer('backward')} />
@@ -136,8 +148,8 @@ export function PropertiesPanel() {
               <Action label="Bring to front" icon={<ArrowUpToLine size={18} />} onClick={() => state.layer('front')} />
             </div>
           </div>
-          <div className="field" role="group" aria-label="Actions">
-            <span>Actions</span>
+          <div className="field" role="group" aria-label={t('Actions')}>
+            <span>{t('Actions')}</span>
             <div className="actions">
               <Action label="Duplicate" icon={<Copy size={18} />} onClick={state.duplicate} />
               <Action label="Delete" icon={<Trash2 size={18} />} onClick={state.deleteSelected} />

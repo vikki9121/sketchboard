@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useState, type FormEvent } from 'react'
 import { safeLink } from '../scene/link'
 import { updateElements } from '../scene/scene'
@@ -42,12 +43,12 @@ export function LinkDialog({ onClose }: { onClose: () => void }) {
         <div className="dialog-actions">
           {element?.link && (
             <Button variant="ghost" onClick={() => store(undefined)}>
-              Remove link
+              {t('Remove link')}
             </Button>
           )}
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" type="submit">
-            Save
+            {t('Save')}
           </Button>
         </div>
       </form>

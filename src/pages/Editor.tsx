@@ -1,5 +1,5 @@
 import {
-  Command, Copy, Play, Download, FolderOpen, Group, ImagePlus, Lock, LockOpen, Menu as MenuIcon, Minus, Monitor, Moon,
+  Command, Copy, Globe, Languages, Play, Shapes, Wand2, Workflow, Download, FolderOpen, Group, ImagePlus, Lock, LockOpen, Menu as MenuIcon, Minus, Monitor, Moon,
   PaintBucket, PanelRight, PencilRuler, Plus, Redo2, RotateCcw, Save, Search, Sun, SunMoon, Trash2, Undo2, Ungroup, View,
 } from 'lucide-react'
 import { useEffect, type DragEvent, type ReactNode } from 'react'
@@ -22,6 +22,11 @@ import { Dialog } from '../ui/Dialog'
 import { ExportDialog } from '../ui/ExportDialog'
 import { LinkDialog } from '../ui/LinkDialog'
 import { Menu } from '../ui/Menu'
+import { EmbedLayer } from '../canvas/EmbedLayer'
+import { Laser } from '../canvas/Laser'
+import { t } from '../i18n'
+import { EmbedDialog } from '../ui/EmbedDialog'
+import { MermaidDialog } from '../ui/MermaidDialog'
 import { Minimap } from '../canvas/Minimap'
 import { Presentation } from '../ui/Presentation'
 import { PropertiesPanel } from '../ui/PropertiesPanel'
@@ -57,7 +62,7 @@ export function Editor() {
   const some = selectedIds.length > 0
   const { preference, setPreference } = useTheme()
 
-  const { dialog, openDialog, grid, minimap, sidebar, openSidebar, toggle } = useUi()
+  const { language, setLanguage, shapes, dialog, openDialog, grid, minimap, sidebar, openSidebar, toggle } = useUi()
   const close = () => openDialog(null)
 
   useEffect(() => startAutosave(), [])
@@ -95,6 +100,15 @@ export function Editor() {
             { label: 'Save to file', icon: <Save size={16} />, shortcut: 'Ctrl+S', onSelect: saveDrawing },
             { label: 'Export image', icon: <Download size={16} />, shortcut: 'Ctrl+Shift+E', onSelect: openExport },
             { label: 'Insert image', icon: <ImagePlus size={16} />, shortcut: 'I', onSelect: pickImages },
+            {
+              label: 'More tools',
+              icon: <Shapes size={16} />,
+              items: [
+                { label: 'Import Mermaid diagram', icon: <Workflow size={16} />, onSelect: () => openDialog('mermaid') },
+                { label: 'Embed a web page', icon: <Globe size={16} />, onSelect: () => openDialog('embed') },
+                { label: 'Laser pointer', icon: <Wand2 size={16} />, shortcut: 'K', onSelect: () => state.setTool('laser') },
+              ],
+            },
             { label: 'Present frames', icon: <Play size={16} />, onSelect: present },
             { label: 'Command palette', icon: <Command size={16} />, shortcut: 'Ctrl+/', onSelect: openPalette },
             { label: 'Find on canvas', icon: <Search size={16} />, shortcut: 'Ctrl+F', onSelect: openFind },
@@ -116,6 +130,7 @@ export function Editor() {
               icon: <View size={16} />,
               items: [
                 { label: 'Grid and snap', checkbox: true, checked: grid, onSelect: () => toggle('grid') },
+                { label: 'Draw to shape', checkbox: true, checked: shapes, onSelect: () => toggle('shapes') },
                 { label: 'Minimap', checkbox: true, checked: minimap, onSelect: () => toggle('minimap') },
                 { label: 'Reset zoom', onSelect: () => setZoom(1) },
               ],
@@ -140,13 +155,21 @@ export function Editor() {
               })),
             },
             { label: 'Reset the canvas', icon: <RotateCcw size={16} />, destructive: true, onSelect: () => openDialog('reset') },
+            {
+              label: 'Language',
+              icon: <Languages size={16} />,
+              items: [
+                { label: 'English', checked: language === 'en', onSelect: () => setLanguage('en') },
+                { label: 'தமிழ்', checked: language === 'ta', onSelect: () => setLanguage('ta') },
+              ],
+            },
           ]}
         />
         <button
           type="button"
           className="tool-button card"
-          aria-label="Open a file"
-          data-tooltip="Open a file (Ctrl+O)"
+          aria-label={t('Open a file')}
+          data-tooltip={`${t('Open a file')} (Ctrl+O)`}
           onClick={pickDrawing}
         >
           <FolderOpen size={20} />
@@ -199,9 +222,9 @@ export function Editor() {
         <div className="welcome">
           <h1>Sketchboard</h1>
           <p>
-            Your drawings are kept in this browser only.
+            {t('Your drawings are kept in this browser only.')}
             <br />
-            Pick a shape, then drag to draw it.
+            {t('Pick a shape, then drag to draw it.')}
           </p>
         </div>
       )}
@@ -228,12 +251,16 @@ export function Editor() {
         </div>
       </div>
 
+      <EmbedLayer />
+      {tool === 'laser' && <Laser />}
       {minimap && <Minimap />}
       <Sidebar />
 
       {dialog === 'export' && <ExportDialog onClose={close} />}
       {dialog === 'palette' && <CommandPalette onClose={close} />}
       {dialog === 'present' && <Presentation onClose={close} />}
+      {dialog === 'mermaid' && <MermaidDialog onClose={close} />}
+      {dialog === 'embed' && <EmbedDialog onClose={close} />}
       {dialog === 'link' && <LinkDialog onClose={close} />}
       {dialog === 'reset' && (
         <Dialog open title="Reset the canvas?" onClose={close}>
@@ -246,9 +273,9 @@ export function Editor() {
                 close()
               }}
             >
-              Reset
+              {t('Reset')}
             </Button>
-            <Button onClick={close}>Cancel</Button>
+            <Button onClick={close}>{t('Cancel')}</Button>
           </div>
         </Dialog>
       )}

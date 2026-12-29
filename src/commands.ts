@@ -110,6 +110,12 @@ export function getCommands(): Command[] {
 
   return [
     ...TOOLS.map((t) => ({ label: `Tool: ${t.label}`, shortcut: t.key, run: () => s.setTool(t.tool) })),
+    { label: 'Tool: Laser pointer', shortcut: 'K', run: () => s.setTool('laser') },
+    { label: `${ui.shapes ? 'Turn off' : 'Turn on'} draw to shape`, run: () => ui.toggle('shapes') },
+    { label: 'Import Mermaid diagram', run: () => ui.openDialog('mermaid') },
+    { label: 'Embed a web page', run: () => ui.openDialog('embed') },
+    { label: 'Language: English', run: () => ui.setLanguage('en') },
+    { label: 'Language: தமிழ்', run: () => ui.setLanguage('ta') },
     { label: 'Keep tool active', shortcut: 'Q', run: s.toggleLock },
     { label: 'Insert image', shortcut: 'I', run: pickImages },
     { label: 'Open a file', shortcut: 'Ctrl+O', run: pickDrawing },

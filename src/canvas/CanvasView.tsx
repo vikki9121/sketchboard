@@ -7,7 +7,7 @@ import {
   elementsWithin, handlesFor, hitTest, inBox, moveEnd, resizeElement, rotateElements, scaleGroup,
   snapAngle, snapToGrid, touches, unionBounds, withFrameContents,
 } from '../scene/geometry'
-import { createElement, createPath, expandGroups, fitPoints, moveElements } from '../scene/scene'
+import { createElement, createPath, expandGroups, fitPoints, moveElements, updateElements } from '../scene/scene'
 import type { Element, Point } from '../scene/types'
 import { copyable, selectedElements, styleFor, useEditor, type Tool } from '../store/editor'
 import { useTheme } from '../store/theme'
@@ -15,6 +15,7 @@ import { useUi } from '../store/ui'
 import { insertImages } from './images'
 import { followLink } from './navigate'
 import { connectShape } from '../commands'
+import { recognise } from '../scene/recognize'
 import type { Direction } from '../scene/flowchart'
 import { angleTo, pivotOf, squareCorner, type Gesture } from './gestures'
 import { linkBadge, render, ROTATE_GAP, SELECT_PAD } from './render'
@@ -28,10 +29,11 @@ const STICKY_SIZE = 160
 const SHORTCUTS: Record<string, Tool> = {
   h: 'hand', v: 'select', '1': 'select', r: 'rectangle', '2': 'rectangle', d: 'diamond', '3': 'diamond',
   o: 'ellipse', '4': 'ellipse', a: 'arrow', '5': 'arrow', l: 'line', '6': 'line', p: 'freedraw', '7': 'freedraw',
-  f: 'frame', t: 'text', '8': 'text', n: 'sticky', '9': 'sticky', e: 'eraser', '0': 'eraser',
+  f: 'frame', b: 'bucket', k: 'laser', t: 'text', '8': 'text', n: 'sticky', '9': 'sticky', e: 'eraser', '0': 'eraser',
 }
 
-const CURSORS: Partial<Record<Tool, string>> = { select: 'default', text: 'text', hand: 'grab' }
+const CURSORS: Partial<Record<Tool, string>> = { select: 'default', text: 'text', hand: 'grab', bucket: 'cell' }
+const FILLABLE = ['rectangle', 'diamond', 'ellipse', 'sticky']
 
 /** Where typing, or a focused control, needs the keys for itself. */
 function keysTaken(event: Event) {
@@ -173,6 +175,24 @@ export function CanvasView() {
       flushSync(() => state.startText(createElement('text', origin, end, styleFor('text', state.defaults))))
     }
 
+    /** Fills the topmost shape around the point with the current colour. */
+    const pour = (at: Point) => {
+      const { elements, defaults, apply } = useEditor.getState()
+      // Anywhere inside counts, filled or not
+      const shape = [...elements]
+        .reverse()
+        .find((el) => !el.isDeleted && FILLABLE.includes(el.type) && touches({ ...el, fill: 'solid' }, at, tolerance()))
+      if (!shape) return
+      const fill = defaults.fill === 'transparent' ? 'tint-4' : defaults.fill
+      apply((all) => updateElements(all, [shape.id], () => ({ fill, fillStyle: 'solid' })))
+    }
+
+    /** A first double-click or Enter loads a web page; after that it can be used. */
+    const openEmbed = (id: string) => {
+      useEditor.getState().select([id])
+      useUi.setState((s) => ({ loadedEmbeds: [...new Set([...s.loadedEmbeds, id])], activeEmbed: id }))
+    }
+
     const startSelect = (event: PointerEvent, world: Point, screen: Point) => {
       const state = useEditor.getState()
       const selected = selectedElements(state)
@@ -239,6 +259,12 @@ export function CanvasView() {
         gesture = { kind: 'pan', last: screen }
       } else if (event.button !== 0) {
         return
+      } else if (tool === 'laser') {
+        // The trail is drawn by its own layer
+        pointers.delete(event.pointerId)
+        return
+      } else if (tool === 'bucket') {
+        pour(world)
       } else if (tool === 'rectangle' || tool === 'diamond' || tool === 'ellipse' || tool === 'sticky' || tool === 'frame') {
         state.select([])
         gesture = { kind: 'shape', type: tool, start: snap(world, event), screenStart: screen }
@@ -397,7 +423,11 @@ export function CanvasView() {
         const [first] = gesture.points
         // Canvas skips a line of no length, so the dot is given a very short one
         const points = gesture.points.length > 1 ? gesture.points : [first, { x: first.x + 0.1, y: first.y }]
-        state.add(createPath('freedraw', points, styleFor('freedraw', state.defaults)))
+        const found = useUi.getState().shapes ? recognise(points) : null
+        if (!found) state.add(createPath('freedraw', points, styleFor('freedraw', state.defaults)))
+        else if (found.type === 'line') {
+          state.add(createPath('line', [found.from, found.to], styleFor('line', state.defaults)))
+        } else state.add(createElement(found.type, found.from, found.to, styleFor(found.type, state.defaults)))
         // Pencil strokes follow one another, so the pencil stays in hand
         state.setTool('freedraw')
       } else if (gesture.kind === 'text') {
@@ -430,7 +460,8 @@ export function CanvasView() {
       if (state.tool !== 'select' || !state.hydrated) return
       const world = screenToWorld(local(event), state.view)
       const hit = hitTest(state.elements, world, tolerance())
-      if (editable(hit)) openText(hit.id)
+      if (hit?.type === 'embed') openEmbed(hit.id)
+      else if (editable(hit)) openText(hit.id)
       else if (!hit) newText(world)
     }
 
@@ -481,9 +512,11 @@ export function CanvasView() {
       } else if (event.key === 'Enter') {
         // Enter still presses a focused button; otherwise it types into the selected shape
         const selected = selectedElements(state)
-        if ((event.target as HTMLElement).closest('button, a') || selected.length !== 1 || !editable(selected[0])) return
+        if ((event.target as HTMLElement).closest('button, a') || selected.length !== 1) return
+        if (selected[0].type === 'embed') openEmbed(selected[0].id)
+        else if (editable(selected[0])) openText(selected[0].id)
+        else return
         event.preventDefault()
-        openText(selected[0].id)
       } else if (event.key.toLowerCase() === 'i') {
         pickImages()
       } else if (event.key === 'Delete' || event.key === 'Backspace') {

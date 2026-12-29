@@ -11,7 +11,7 @@ import type { AppState, Element, ElementType, Point, Scene } from '../scene/type
 
 export type ShapeTool = 'rectangle' | 'diamond' | 'ellipse' | 'frame'
 export type DrawingTool = ShapeTool | 'arrow' | 'line' | 'freedraw' | 'text' | 'sticky'
-export type Tool = 'hand' | 'select' | 'eraser' | DrawingTool
+export type Tool = 'hand' | 'select' | 'eraser' | 'bucket' | 'laser' | DrawingTool
 export type SaveState = 'loading' | 'saved' | 'pending' | 'error'
 
 export type Style = Required<
@@ -24,7 +24,7 @@ interface Defaults extends Style {
 }
 
 export const isDrawingTool = (tool: Tool): tool is DrawingTool =>
-  tool !== 'hand' && tool !== 'select' && tool !== 'eraser'
+  !['hand', 'select', 'eraser', 'bucket', 'laser'].includes(tool)
 
 /** The style a new element of this type gets. */
 export function styleFor(type: ElementType, defaults: Defaults): Partial<Element> {

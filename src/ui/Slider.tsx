@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 interface Props {
   label: string
   value: number | undefined
@@ -12,7 +13,7 @@ export function Slider({ label, value, min = 0, max = 100, step = 10, disabled, 
   return (
     <label className="field slider">
       <span className="slider-label">
-        {label}
+        {t(label)}
         <output>{value ?? '—'}</output>
       </span>
       <input

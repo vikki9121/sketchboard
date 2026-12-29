@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 interface Props {
   label: string
   checked: boolean
@@ -8,7 +9,7 @@ interface Props {
 export function Toggle({ label, checked, disabled, onChange }: Props) {
   return (
     <label className="toggle">
-      <span>{label}</span>
+      <span>{t(label)}</span>
       <input
         type="checkbox"
         role="switch"

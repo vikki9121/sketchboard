@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { getCommands, type Command } from '../commands'
 import { Dialog } from './Dialog'
@@ -9,7 +10,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const [commands] = useState(getCommands)
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const matches = commands.filter((c) => !c.disabled && words.every((w) => c.label.toLowerCase().includes(w)))
+  const matches = commands.filter((c) => !c.disabled && words.every((w) => `${c.label} ${t(c.label)}`.toLowerCase().includes(w)))
   const active = Math.min(index, matches.length - 1)
 
   // Braces matter: scrollIntoView can return a promise, which React would take for a clean-up
@@ -39,11 +40,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         className="search"
         data-autofocus
         role="combobox"
-        aria-label="Search commands"
+        aria-label={t('Search commands')}
         aria-expanded
         aria-controls="commands"
         aria-activedescendant={matches.length ? `command-${active}` : undefined}
-        placeholder="What do you want to do?"
+        placeholder={t('What do you want to do?')}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value)
@@ -61,12 +62,12 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             onMouseMove={() => setIndex(i)}
             onClick={() => run(command)}
           >
-            <span>{command.label}</span>
+            <span>{t(command.label)}</span>
             {command.shortcut && <kbd>{command.shortcut}</kbd>}
           </li>
         ))}
       </ul>
-      {!matches.length && <p>No command matches that.</p>}
+      {!matches.length && <p>{t('No command matches that.')}</p>}
     </Dialog>
   )
 }

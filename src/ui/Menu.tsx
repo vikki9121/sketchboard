@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { Check, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
@@ -92,14 +93,14 @@ function MenuList({ items, label, onClose, onBack }: ListProps) {
             }}
           >
             <span className="menu-icon">{item.checked ? <Check size={16} /> : item.icon}</span>
-            <span className="menu-label">{item.label}</span>
+            <span className="menu-label">{t(item.label)}</span>
             {item.shortcut && <kbd>{item.shortcut}</kbd>}
             {item.items && <ChevronRight size={16} />}
           </button>
           {item.items && openSub === i && (
             <MenuList
               items={item.items}
-              label={item.label}
+              label={t(item.label)}
               onClose={onClose}
               onBack={() => {
                 setOpenSub(null)
@@ -133,7 +134,7 @@ export function Menu({ label, icon, items }: { label: string; icon: ReactNode; i
         ref={trigger}
         type="button"
         className="tool-button card"
-        aria-label={label}
+        aria-label={t(label)}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}

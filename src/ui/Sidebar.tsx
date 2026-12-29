@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { Download, Plus, Upload, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { showElement } from '../canvas/navigate'
@@ -48,19 +49,19 @@ function Library() {
       <div className="sidebar-actions">
         <Button size="sm" variant="primary" disabled={!some} onClick={addSelectionToLibrary}>
           <Plus size={16} />
-          Add selection
+          {t('Add selection')}
         </Button>
         <Button size="sm" onClick={importLibrary}>
           <Upload size={16} />
-          Import
+          {t('Import')}
         </Button>
         <Button size="sm" disabled={!items.length} onClick={exportLibrary}>
           <Download size={16} />
-          Export
+          {t('Export')}
         </Button>
       </div>
       {!items.length && (
-        <p className="sidebar-empty">Keep shapes you reuse here. Select them on the board, then choose Add selection.</p>
+        <p className="sidebar-empty">{t('Keep shapes you reuse here. Select them on the board, then choose Add selection.')}</p>
       )}
       <ul className="library">
         {items.map((item) => (
@@ -104,7 +105,7 @@ function Find() {
         className="search"
         autoFocus
         aria-label="Find text on the board"
-        placeholder="Find text"
+        placeholder={t('Find text')}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value)
@@ -117,7 +118,7 @@ function Find() {
         }}
       />
       <p className="sidebar-empty" role="status">
-        {!query.trim() ? 'Searches text, labels and frame names.' : matches.length ? `${matches.length} found` : 'Nothing found.'}
+        {!query.trim() ? t('Searches text, labels and frame names.') : matches.length ? `${matches.length} found` : t('Nothing found.')}
       </p>
       <ul className="results">
         {matches.map((el, i) => (
@@ -147,7 +148,7 @@ export function Sidebar() {
         <div role="tablist" aria-label="Sidebar">
           {TABS.map((tab) => (
             <button key={tab.value} type="button" role="tab" aria-selected={sidebar === tab.value} onClick={() => openSidebar(tab.value)}>
-              {tab.label}
+              {t(tab.label)}
             </button>
           ))}
         </div>

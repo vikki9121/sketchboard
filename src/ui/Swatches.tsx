@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { Pipette } from 'lucide-react'
 import { useId } from 'react'
 import { cssColour } from '../canvas/colour'
@@ -24,16 +25,16 @@ export function Swatches({ label, options, value, onChange }: Props) {
   return (
     <fieldset className="field">
       <legend>
-        {label}
+        {t(label)}
         {value === undefined && <span aria-label="mixed values"> —</span>}
       </legend>
       <div className="swatches">
         {options.map((option) => (
-          <label key={option.value} title={option.name}>
+          <label key={option.value} title={t(option.name)}>
             <input
               type="radio"
               name={name}
-              aria-label={option.name}
+              aria-label={t(option.name)}
               checked={value === option.value}
               onChange={() => onChange(option.value)}
             />
@@ -43,7 +44,7 @@ export function Swatches({ label, options, value, onChange }: Props) {
             />
           </label>
         ))}
-        <label className="swatch-custom-wrap" title="Custom colour">
+        <label className="swatch-custom-wrap" title={t('Custom colour')}>
           <input
             type="color"
             className={isCustom(value) ? 'swatch-custom selected' : 'swatch-custom'}
