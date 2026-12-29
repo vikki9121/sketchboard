@@ -48,7 +48,7 @@ interface Element {
   startBinding?: string  // arrow: id of the element the end is attached to
   endBinding?: string
   fileId?: string      // image: key in files
-  link?: string        // web address, or '#element:<id>'
+  link?: string        // web address, or '#element:<id>'; the page shown by an 'embed'
 }
 
 interface Scene {

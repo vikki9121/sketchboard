@@ -20,6 +20,7 @@ Open the address it prints. The component page is at `/design`.
 | Arrow, Line, Draw | `A` or `5`, `L` or `6`, `P` or `7` |
 | Text, Sticky note, Eraser | `T` or `8`, `N` or `9`, `E` or `0` |
 | Frame | `F`; moving a frame takes what is inside it |
+| Bucket fill, laser pointer | `B`, `K` |
 | Insert image | `I`, paste, or drop a file on the board |
 | Keep the tool after using it | `Q` |
 
@@ -28,7 +29,10 @@ Open the address it prints. The component page is at `/design`.
 | Edit text, a sticky note or a shape's label | Double-click it, or select it and press `Enter`; `Esc` or `Ctrl+Enter` to finish |
 | Attach an arrow | Start or end it on a shape; it follows when the shape moves |
 | Open, save to a file | `Ctrl+O`, `Ctrl+S` |
-| Export PNG, SVG or PDF, or copy | `Ctrl+Shift+E`; a PDF can have one page per frame |
+| Export PNG, SVG, PDF or PowerPoint, or copy | `Ctrl+Shift+E`; PDF and PowerPoint can have one page per frame |
+| Draw to shape | With the pencil, turn on Draw to shape |
+| Import a Mermaid flowchart, embed a web page | Main menu, More tools; double-click an embed to load and use it |
+| Tamil or English | Main menu, Language |
 | Grow a flowchart | Select a shape and press `Ctrl` with an arrow key |
 | Present frames | Main menu, Present frames; arrow keys or `Space` move, `Esc` stops. Order: top row first, left to right |
 | Command palette | `Ctrl+/` |
