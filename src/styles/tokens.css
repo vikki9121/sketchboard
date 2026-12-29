@@ -1,0 +1,115 @@
+/* Sketchboard design tokens. Generated from tokens.json and tokens.dark.json. Edit those, not this. */
+:root {
+  --color-bg: #FBF9F4;
+  --color-surface: #F2EEE4;
+  --color-border: #E0D9C8;
+  --color-border-input: #857D6C;
+  --color-text: #1F1B16;
+  --color-text-muted: #5C5548;
+  --color-accent: #096F6A;
+  --color-on-accent: #FFFFFF;
+  --color-focus-ring: #096F6A;
+  --color-danger: #B3261E;
+  --color-success: #1B7A4A;
+  --color-warning: #8A5700;
+  --ink-1: #1F1B16;
+  --ink-2: #C2410C;
+  --ink-3: #15803D;
+  --ink-4: #1D4ED8;
+  --ink-5: #7E22CE;
+  --ink-6: #BE123C;
+  --shadow-card: 0 1px 2px rgba(31,27,22,.08), 0 1px 3px rgba(31,27,22,.12);
+  --shadow-pop: 0 12px 32px rgba(31,27,22,.18);
+}
+:root[data-theme="dark"] {
+  --color-bg: #16140F;
+  --color-surface: #221F18;
+  --color-border: #3A352A;
+  --color-border-input: #8F8777;
+  --color-text: #F2EEE4;
+  --color-text-muted: #B8B0A0;
+  --color-accent: #3FC5BF;
+  --color-on-accent: #0A1F1E;
+  --color-focus-ring: #3FC5BF;
+  --color-danger: #FF9088;
+  --color-success: #6FD39A;
+  --color-warning: #F0B44C;
+  --ink-1: #F2EEE4;
+  --ink-2: #FB923C;
+  --ink-3: #4ADE80;
+  --ink-4: #60A5FA;
+  --ink-5: #C084FC;
+  --ink-6: #FB7185;
+  --shadow-card: 0 1px 2px rgba(0,0,0,.4), 0 1px 3px rgba(0,0,0,.5);
+  --shadow-pop: 0 12px 32px rgba(0,0,0,.6);
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) {
+  --color-bg: #16140F;
+  --color-surface: #221F18;
+  --color-border: #3A352A;
+  --color-border-input: #8F8777;
+  --color-text: #F2EEE4;
+  --color-text-muted: #B8B0A0;
+  --color-accent: #3FC5BF;
+  --color-on-accent: #0A1F1E;
+  --color-focus-ring: #3FC5BF;
+  --color-danger: #FF9088;
+  --color-success: #6FD39A;
+  --color-warning: #F0B44C;
+  --ink-1: #F2EEE4;
+  --ink-2: #FB923C;
+  --ink-3: #4ADE80;
+  --ink-4: #60A5FA;
+  --ink-5: #C084FC;
+  --ink-6: #FB7185;
+  --shadow-card: 0 1px 2px rgba(0,0,0,.4), 0 1px 3px rgba(0,0,0,.5);
+  --shadow-pop: 0 12px 32px rgba(0,0,0,.6);
+}
+}
+:root {
+  --font-sans: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --font-hand: Caveat, 'Comic Sans MS', cursive;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-xs: 12px;
+  --leading-xs: 16px;
+  --weight-xs: 500;
+  --text-sm: 14px;
+  --leading-sm: 20px;
+  --weight-sm: 400;
+  --text-base: 16px;
+  --leading-base: 24px;
+  --weight-base: 400;
+  --text-lg: 20px;
+  --leading-lg: 28px;
+  --weight-lg: 600;
+  --text-xl: 28px;
+  --leading-xl: 34px;
+  --weight-xl: 700;
+  --text-display: 40px;
+  --leading-display: 44px;
+  --weight-display: 700;
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-ease: cubic-bezier(.2,.8,.2,1);
+  --toolbar-height: 44px;
+  --panel-width: 232px;
+  --sidebar-width: 320px;
+  --control-size: 36px;
+  --control-size-touch: 44px;
+}
+:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

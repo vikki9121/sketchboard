@@ -1,0 +1,57 @@
+feature,area,priority,original,clone,notes
+Infinite canvas with pan and zoom,canvas,must,yes,no,
+Rectangle diamond and ellipse shapes,drawing,must,yes,no,
+Arrows and lines with arrowheads,drawing,must,yes,no,
+Arrows bind to shapes and follow when moved,drawing,must,yes,no,
+Free-draw pencil,drawing,must,yes,no,
+Text elements and text inside shapes,drawing,must,yes,no,
+Eraser tool,drawing,must,yes,no,
+Select move resize and rotate,editing,must,yes,no,
+Multi-select and group,editing,must,yes,no,
+Undo and redo,editing,must,yes,no,
+Copy paste and duplicate,editing,must,yes,no,
+Properties panel (stroke fill width roughness opacity),styling,must,yes,no,
+Hand-drawn rendering style,styling,must,yes,no,use own rendering and font; do not ship their font
+Keyboard shortcuts for every tool,editing,must,yes,no,reviews name this as a top strength
+Autosave to browser storage,persistence,must,yes,no,docs warn storage is not permanent
+Save and open file (.excalidraw JSON),persistence,must,yes,no,
+Export PNG,export,must,yes,no,
+Export SVG,export,must,yes,no,
+Copy image to clipboard,export,must,yes,no,
+No account needed to start,onboarding,must,yes,no,
+Dark mode,styling,should,yes,no,
+Insert image onto canvas,drawing,should,yes,no,
+Shape library (personal),library,should,yes,no,free keeps it in the browser
+Import and export library file,library,should,yes,no,
+Read-only shareable snapshot link,sharing,should,yes,no,link is a snapshot; later edits do not update it
+Live collaboration room with cursors,sharing,should,yes,no,reviews: make sure work autosaves
+End-to-end encrypted share and collab,sharing,should,yes,no,key stays in URL hash
+Command palette,navigation,should,yes,no,Cmd/Ctrl+/
+Find text in scene,navigation,could,yes,no,Cmd/Ctrl+F
+Link an element to another element or URL,navigation,could,yes,no,Cmd/Ctrl+K
+Frames,drawing,could,yes,no,
+Grid and snap,editing,could,yes,no,
+Laser pointer,sharing,could,yes,no,
+Localization (i18n),settings,could,yes,no,
+Works offline (PWA),persistence,could,yes,no,
+Text-to-diagram AI,ai,could,yes,no,Plus-leaning; needs an LLM key of your own
+Cloud-saved scenes and workspace,plus,could,yes,no,Plus feature; needs accounts and storage
+Presentations from frames,plus,could,yes,no,Plus feature
+PDF and PPTX export,plus,could,yes,no,Plus feature
+Public libraries directory,library,could,yes,skip,community content and hosting are not part of the product you can rebuild
+Hosted collab and share backend and its users,sharing,could,yes,skip,you run your own; no existing network
+Voice hangouts and screen sharing,plus,could,yes,skip,Plus realtime infra
+Excalidraw+ billing and team workspace admin,plus,could,yes,skip,commercial layer for a paid product
+Brand name logo and hand-drawn font assets,branding,could,yes,skip,belong to the original; use your own
+Sticky note tool,drawing,should,yes,no,seen in toolbar 2026-12-29
+Lock tool (keep selected tool active),editing,should,yes,no,seen in toolbar
+Minimap,navigation,could,yes,no,seen bottom-left
+Web embed element,drawing,could,yes,no,seen in More tools
+Draw to shape (turn a sketch into a shape),drawing,could,yes,no,seen in More tools
+Bucket fill,styling,could,yes,no,seen in More tools
+Mermaid to Excalidraw import,import,could,yes,no,seen under Generate
+Wireframe to code (AI),ai,could,yes,skip,needs a paid AI backend of the original; use your own LLM key if wanted
+Flowchart creation with Ctrl+arrow,editing,could,yes,no,hint shown when a shape is selected
+Canvas background colour and theme preferences,settings,could,yes,no,seen in main menu
+Reset the canvas,editing,should,yes,no,seen in main menu
+Export options (scale 1x-3x and background and dark mode and embed data),export,must,yes,no,seen in export dialog
