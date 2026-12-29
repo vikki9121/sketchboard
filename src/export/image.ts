@@ -6,7 +6,7 @@ import { drawablesFor, drawElement } from '../canvas/render'
 import { font, layoutText, LINE_HEIGHT } from '../canvas/text'
 import { palette } from '../scene/colour'
 import { toExcalidraw } from '../scene/excalidraw'
-import { unionBounds } from '../scene/geometry'
+import { FRAME_NAME, unionBounds } from '../scene/geometry'
 import type { Element, Files, Point } from '../scene/types'
 import { addPngText, svgMetadata, toBase64 } from './embed'
 
@@ -29,11 +29,13 @@ export interface ExportOptions {
 
 function areaOf(elements: Element[]) {
   const box = elements.length ? unionBounds(elements) : { x: 0, y: 0, width: 0, height: 0 }
+  // Frame names sit above their frames
+  const names = elements.some((el) => el.type === 'frame') ? FRAME_NAME : 0
   return {
     x: box.x - MARGIN,
-    y: box.y - MARGIN,
+    y: box.y - MARGIN - names,
     width: Math.ceil(box.width + MARGIN * 2),
-    height: Math.ceil(box.height + MARGIN * 2),
+    height: Math.ceil(box.height + MARGIN * 2 + names),
   }
 }
 
@@ -98,7 +100,12 @@ function pencilPath(points: Point[]) {
 function elementMarkup(el: Element, files: Files, colour: ReturnType<typeof colourOf>): string {
   const stroke = colour(el.stroke) ?? 'none'
   let inner = ''
-  if (el.type === 'freedraw') {
+  if (el.type === 'frame') {
+    inner =
+      tag('rect', { width: el.width, height: el.height, fill: 'none', stroke }) +
+      tag('text', { x: 0, y: -6, fill: stroke, 'font-family': 'Inter, sans-serif', 'font-size': el.fontSize! }, escape(el.text ?? ''))
+    inner = tag('g', { opacity: 0.5 }, inner)
+  } else if (el.type === 'freedraw') {
     inner = tag('path', {
       d: pencilPath(el.points!),
       fill: 'none',
@@ -120,7 +127,7 @@ function elementMarkup(el: Element, files: Files, colour: ReturnType<typeof colo
       .join('')
   }
 
-  if (el.text && el.fontSize) {
+  if (el.text && el.fontSize && el.type !== 'frame') {
     const { lines, x, y, align } = layoutText(el)
     let words = lines
       .map((line, i) =>

@@ -1,4 +1,4 @@
-import { fitPoints } from './scene'
+import { expandGroups, fitPoints } from './scene'
 import type { Element, Point } from './types'
 
 export interface Box {
@@ -89,6 +89,9 @@ function outlineDistance(el: Element, p: Point): number {
   return Math.max(dx - rx, dy - ry)
 }
 
+/** Height of the strip above a frame that holds its name. */
+export const FRAME_NAME = 22
+
 /** Whether the point touches something visible: a stroke, a filled area, text. */
 export function touches(el: Element, point: Point, tolerance: number): boolean {
   if (el.isDeleted) return false
@@ -99,6 +102,11 @@ export function touches(el: Element, point: Point, tolerance: number): boolean {
     return points.some((b, i) => i > 0 && segmentDistance(local, points[i - 1], b) <= tolerance + el.strokeWidth / 2)
   }
   if (el.type === 'text' || el.type === 'sticky') return inBox(p, el, tolerance)
+  if (el.type === 'frame') {
+    // Only the border and the name, so that what is inside stays clickable
+    const name = { x: el.x, y: el.y - FRAME_NAME, width: Math.min(el.width, (el.text?.length ?? 0) * 8), height: FRAME_NAME }
+    return inBox(p, name) || Math.abs(outlineDistance(el, p)) <= tolerance
+  }
   const distance = outlineDistance(el, p)
   return el.fill === 'transparent' ? Math.abs(distance) <= tolerance : distance <= tolerance
 }
@@ -113,7 +121,7 @@ export function hitTest(elements: Element[], point: Point, tolerance = 0): Eleme
   }
   let best: Element | null = null
   for (const el of elements) {
-    if (el.isDeleted || isPath(el)) continue
+    if (el.isDeleted || isPath(el) || el.type === 'frame') continue
     if (outlineDistance(el, rotate(point, centre(el), -el.angle)) > 0) continue
     if (!best || el.width * el.height <= best.width * best.height) best = el
   }
@@ -147,7 +155,8 @@ export function handlesFor(selected: Element[], pad = 0, rotateGap = 0): { handl
     ...HANDLE_SPOTS.filter(([handle]) => !cornersOnly || handle.length === 2).map(([handle, fx, fy]) =>
       place(handle, box.x + box.width * fx + (fx * 2 - 1) * pad, box.y + box.height * fy + (fy * 2 - 1) * pad),
     ),
-    place('rotate', c.x, box.y - pad - rotateGap),
+    // Frames stay upright, so that what is inside them is easy to tell
+    ...(single?.type === 'frame' ? [] : [place('rotate', c.x, box.y - pad - rotateGap)]),
   ]
 }
 
@@ -241,7 +250,8 @@ export function scaleGroup(selected: Element[], handle: Handle, pointer: Point):
 export function rotateElements(selected: Element[], about: Point, delta: number): Element[] {
   return selected.map((el) => {
     const c = rotate(centre(el), about, delta)
-    return { ...el, x: c.x - el.width / 2, y: c.y - el.height / 2, angle: el.angle + delta, version: el.version + 1 }
+    const angle = el.type === 'frame' ? 0 : el.angle + delta
+    return { ...el, x: c.x - el.width / 2, y: c.y - el.height / 2, angle, version: el.version + 1 }
   })
 }
 
@@ -251,3 +261,15 @@ export function snapAngle(from: Point, to: Point, step = Math.PI / 12): Point {
   const angle = Math.round(Math.atan2(to.y - from.y, to.x - from.x) / step) * step
   return { x: from.x + length * Math.cos(angle), y: from.y + length * Math.sin(angle) }
 }
+
+/** The selection plus whatever lies wholly inside any frame in it. */
+export function withFrameContents(elements: Element[], ids: readonly string[]): string[] {
+  const chosen = new Set(ids)
+  const frames = elements.filter((el) => el.type === 'frame' && chosen.has(el.id) && !el.isDeleted)
+  const inside = frames.flatMap((frame) => elementsWithin(elements, boundsOf(frame))).map((el) => el.id)
+  return [...new Set([...ids, ...expandGroups(elements, inside)])]
+}
+
+export const GRID = 20
+
+export const snapToGrid = (p: Point): Point => ({ x: Math.round(p.x / GRID) * GRID, y: Math.round(p.y / GRID) * GRID })

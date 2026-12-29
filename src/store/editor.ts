@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { followBindings } from '../scene/binding'
+import { FRAME_FONT } from '../scene/excalidraw'
+import { withFrameContents } from '../scene/geometry'
 import { emptyHistory, record, redo, undo, type History } from '../scene/history'
 import {
   addElement, cloneElements, createScene, deleteElements, expandGroups, groupElements, reorder,
@@ -7,7 +9,7 @@ import {
 } from '../scene/scene'
 import type { AppState, Element, ElementType, Point, Scene } from '../scene/types'
 
-export type ShapeTool = 'rectangle' | 'diamond' | 'ellipse'
+export type ShapeTool = 'rectangle' | 'diamond' | 'ellipse' | 'frame'
 export type DrawingTool = ShapeTool | 'arrow' | 'line' | 'freedraw' | 'text' | 'sticky'
 export type Tool = 'hand' | 'select' | 'eraser' | DrawingTool
 export type SaveState = 'loading' | 'saved' | 'pending' | 'error'
@@ -28,6 +30,7 @@ export const isDrawingTool = (tool: Tool): tool is DrawingTool =>
 export function styleFor(type: ElementType, defaults: Defaults): Partial<Element> {
   const { stroke, fill, fillStyle, strokeWidth, roughness, opacity, rounded, fontSize, stickyFill } = defaults
   const common = { stroke, opacity, strokeWidth, roughness }
+  if (type === 'frame') return { fontSize: FRAME_FONT, strokeWidth: 1, roughness: 0 }
   if (type === 'sticky') return { ...common, fill: stickyFill, fillStyle: 'solid', fontSize, text: '' }
   if (type === 'text') return { ...common, fontSize, text: '' }
   if (type === 'rectangle' || type === 'diamond') return { ...common, fill, fillStyle, rounded }
@@ -91,6 +94,10 @@ export const selectedElements = (s: Pick<EditorState, 'elements' | 'selectedIds'
   const wanted = new Set(s.selectedIds)
   return s.elements.filter((el) => wanted.has(el.id) && !el.isDeleted)
 }
+
+/** What copying takes: the selection, and the contents of any selected frame. */
+export const copyable = (s: Pick<EditorState, 'elements' | 'selectedIds'>) =>
+  selectedElements({ elements: s.elements, selectedIds: withFrameContents(s.elements, s.selectedIds) })
 
 const empty = createScene()
 let lastMerge = { key: '', at: 0 }
@@ -198,7 +205,8 @@ export const useEditor = create<EditorState>()((set, get) => ({
   },
 
   add: (element) => {
-    get().apply((elements) => addElement(elements, element))
+    // A frame goes behind what it is drawn around
+    get().apply((elements) => (element.type === 'frame' ? [element, ...elements] : addElement(elements, element)))
     if (get().locked) set({ selectedIds: [] })
     else set({ tool: 'select', selectedIds: [element.id] })
   },
@@ -250,7 +258,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
     get().apply((elements) => [...elements, ...copies])
     set({ tool: 'select', selectedIds: copies.map((el) => el.id) })
   },
-  duplicate: () => get().insert(selectedElements(get()), { x: 12, y: 12 }),
+  duplicate: () => get().insert(copyable(get()), { x: 12, y: 12 }),
   selectAll: () =>
     set((s) => ({ tool: 'select', selectedIds: s.elements.filter((el) => !el.isDeleted).map((el) => el.id) })),
   group: () => get().apply((elements) => groupElements(elements, get().selectedIds)),

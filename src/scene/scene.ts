@@ -1,3 +1,4 @@
+import { elementLink, linkedElement } from './link'
 import type { Element, ElementType, Files, Point, Scene } from './types'
 
 export const MIN_ZOOM = 0.1
@@ -108,9 +109,15 @@ export function cloneElements(sources: Element[], offset: Point): Element[] {
   const groups = new Map<string, string>()
   const regroup = (id: string) => groups.get(id) ?? groups.set(id, crypto.randomUUID()).get(id)!
   const ids = new Map(sources.map((el) => [el.id, crypto.randomUUID() as string]))
+  // A link to something that was copied too points at the copy
+  const relink = (link: string) => {
+    const copy = ids.get(linkedElement(link) ?? '')
+    return copy ? elementLink(copy) : link
+  }
   return sources.map((el) => ({
     ...el,
     id: ids.get(el.id)!,
+    ...(el.link && { link: relink(el.link) }),
     // An arrow copied without its target comes loose
     ...(el.startBinding && { startBinding: ids.get(el.startBinding) }),
     ...(el.endBinding && { endBinding: ids.get(el.endBinding) }),
@@ -186,7 +193,7 @@ export function isElement(value: unknown): value is Element {
     (!PATHS.includes(type as string) || validPoints) &&
     ((type !== 'text' && type !== 'sticky') || typeof text === 'string') &&
     (text === undefined || (typeof text === 'string' && isNumber(fontSize))) &&
-    [value.startBinding, value.endBinding, value.fileId].every(optionalString)
+    [value.startBinding, value.endBinding, value.fileId, value.link].every(optionalString)
   )
 }
 

@@ -4,6 +4,8 @@
  * checked against a specification. Reading therefore accepts anything that is missing.
  */
 import { palette, resolveColour } from './colour'
+import { elementsWithin } from './geometry'
+import { safeLink } from './link'
 import { createElement, fitPoints, readFiles } from './scene'
 import type { Element, ElementType, Files, FillStyle } from './types'
 
@@ -29,11 +31,17 @@ function toToken(value: unknown, fallback: string): string {
 }
 
 const LINE_HEIGHT = 1.25
+export const FRAME_FONT = 14
 
 export function toExcalidraw({ elements, files, background }: Drawing): string {
   const p = palette(false)
   const live = elements.filter((el) => !el.isDeleted)
-  const labelled = (el: Element) => el.type !== 'text' && !!el.text?.trim()
+  const labelled = (el: Element) => el.type !== 'text' && el.type !== 'frame' && !!el.text?.trim()
+  // Smaller frames are written last, so the innermost one wins
+  const frameOf = new Map<string, string>()
+  for (const frame of live.filter((el) => el.type === 'frame').sort((a, b) => b.width * b.height - a.width * a.height)) {
+    for (const el of elementsWithin(live, frame)) if (el.id !== frame.id) frameOf.set(el.id, frame.id)
+  }
   const labelId = (el: Element) => `${el.id}-label`
 
   const base = (el: Element, type: string) => ({
@@ -52,7 +60,7 @@ export function toExcalidraw({ elements, files, background }: Drawing): string {
     roughness: el.roughness,
     opacity: el.opacity,
     groupIds: el.groupIds,
-    frameId: null,
+    frameId: frameOf.get(el.id) ?? null,
     roundness: el.rounded ? { type: 3 } : null,
     seed: el.seed,
     version: el.version,
@@ -60,7 +68,7 @@ export function toExcalidraw({ elements, files, background }: Drawing): string {
     isDeleted: false,
     boundElements: [] as { id: string; type: string }[],
     updated: Date.now(),
-    link: null,
+    link: el.link ?? null,
     locked: false,
   })
 
@@ -82,6 +90,7 @@ export function toExcalidraw({ elements, files, background }: Drawing): string {
     if (el.type === 'text') return [text(el, el.id, null)]
     const shape = {
       ...base(el, el.type === 'sticky' ? 'rectangle' : el.type),
+      ...(el.type === 'frame' && { name: el.text ?? null }),
       ...(el.type === 'sticky' && { strokeColor: 'transparent', customData: { sketchboard: 'sticky' } }),
       ...(el.points && { points: el.points.map((q) => [q.x - el.points![0].x, q.y - el.points![0].y]) }),
       // Points are measured from the first one, which is then where the element is
@@ -131,7 +140,7 @@ const isObject = (value: unknown): value is Raw => typeof value === 'object' && 
 const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback)
 const str = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
 
-const TYPES: ElementType[] = ['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'freedraw', 'text', 'image']
+const TYPES: ElementType[] = ['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'freedraw', 'text', 'image', 'frame']
 const FILLS: FillStyle[] = ['hachure', 'cross-hatch', 'solid']
 
 /** Returns null when the text is not an .excalidraw file. Element types we do not have are skipped. */
@@ -203,6 +212,9 @@ export function fromExcalidraw(source: string): (Drawing & { skipped: number }) 
       Object.assign(el, { text: '', fontSize: 24, stroke: 'ink-1', fillStyle: 'solid' as const })
     }
     if (type === 'image') el.fileId = str(item.fileId)
+    if (type === 'frame') Object.assign(el, { text: str(item.name) ?? 'Frame', fontSize: FRAME_FONT })
+    const link = safeLink(String(item.link ?? ''))
+    if (link) el.link = link
 
     elements.push(el)
     byId.set(el.id, el)

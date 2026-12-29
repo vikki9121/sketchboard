@@ -1,7 +1,7 @@
 import rough from 'roughjs'
 import type { Drawable, Options } from 'roughjs/bin/core'
 import type { RoughCanvas } from 'roughjs/bin/canvas'
-import { handlesFor, hasEnds, unionBounds, type Box } from '../scene/geometry'
+import { boundsOf, GRID, handlesFor, hasEnds, unionBounds, type Box } from '../scene/geometry'
 import type { AppState, Element, Files, Point } from '../scene/types'
 import { colourOf, screenPalette, type ColourOf } from './colour'
 import { imageFor } from './images'
@@ -109,6 +109,18 @@ export function drawElement(
   ctx.rotate(el.angle)
   ctx.translate(-el.width / 2, -el.height / 2)
 
+  if (el.type === 'frame') {
+    ctx.strokeStyle = stroke
+    ctx.lineWidth = 1
+    ctx.globalAlpha *= 0.5
+    ctx.strokeRect(0, 0, el.width, el.height)
+    ctx.font = `${el.fontSize}px Inter, sans-serif`
+    ctx.fillStyle = stroke
+    ctx.textBaseline = 'bottom'
+    ctx.fillText(el.text ?? '', 0, -4)
+    return
+  }
+
   if (el.type === 'freedraw') pencil(ctx, el.points!, el.strokeWidth, stroke)
   else if (el.type === 'image') {
     const picture = image(el.fileId ?? '')
@@ -134,6 +146,12 @@ export function drawElement(
   lines.forEach((line, i) => ctx.fillText(line, x, y + (i + 0.5) * el.fontSize! * LINE_HEIGHT))
 }
 
+/** Where the link badge of an element sits: above and right of its box. */
+export function linkBadge(el: Element, zoom: number): Point {
+  const b = boundsOf(el)
+  return { x: b.x + b.width + 14 / zoom, y: b.y - 14 / zoom }
+}
+
 export interface Frame {
   elements: Element[]
   view: AppState
@@ -145,6 +163,7 @@ export interface Frame {
   draft: Element | null
   editingId: string | null
   marquee: Box | null
+  grid: boolean
   /** Marked by the eraser, not yet deleted. */
   erasing: Set<string>
 }
@@ -160,13 +179,35 @@ export function render(canvas: HTMLCanvasElement, frame: Frame) {
     canvas.height = height
   }
 
-  const { view, selected, hovered, draft, editingId, marquee, erasing } = frame
+  const { view, selected, hovered, draft, editingId, marquee, erasing, grid } = frame
   const colour = colourOf(screenPalette())
   const image = (id: string) => imageFor(id, frame.files, frame.redraw)
   const scale = dpr * view.zoom
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, width, height)
   ctx.setTransform(scale, 0, 0, scale, view.scrollX * scale, view.scrollY * scale)
+
+  if (grid) {
+    // Coarser when zoomed far out, so the lines never merge into a grey wash
+    let step = GRID
+    while (step * view.zoom < 10) step *= 5
+    const left = -view.scrollX
+    const top = -view.scrollY
+    const right = left + canvas.clientWidth / view.zoom
+    const bottom = top + canvas.clientHeight / view.zoom
+    ctx.beginPath()
+    for (let x = Math.floor(left / step) * step; x <= right; x += step) {
+      ctx.moveTo(x, top)
+      ctx.lineTo(x, bottom)
+    }
+    for (let y = Math.floor(top / step) * step; y <= bottom; y += step) {
+      ctx.moveTo(left, y)
+      ctx.lineTo(right, y)
+    }
+    ctx.lineWidth = 1 / view.zoom
+    ctx.strokeStyle = getComputedStyle(canvas).getPropertyValue('--color-border').trim()
+    ctx.stroke()
+  }
 
   const rc = rough.canvas(canvas)
   const all = draft ? [...frame.elements, draft] : frame.elements
@@ -205,6 +246,27 @@ export function render(canvas: HTMLCanvasElement, frame: Frame) {
     ctx.setLineDash([4 * px, 4 * px])
     ctx.strokeRect(box.x - SELECT_PAD * px, box.y - SELECT_PAD * px, box.width + SELECT_PAD * 2 * px, box.height + SELECT_PAD * 2 * px)
     ctx.setLineDash([])
+  }
+
+  // A round badge on anything that links somewhere
+  for (const el of frame.elements) {
+    if (el.isDeleted || !el.link) continue
+    const at = linkBadge(el, view.zoom)
+    ctx.fillStyle = accent
+    ctx.beginPath()
+    ctx.arc(at.x, at.y, 8 * px, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = 'white'
+    ctx.lineWidth = 1.5 * px
+    ctx.beginPath()
+    ctx.moveTo(at.x - 3 * px, at.y + 3 * px)
+    ctx.lineTo(at.x + 3 * px, at.y - 3 * px)
+    ctx.moveTo(at.x - 1 * px, at.y - 3 * px)
+    ctx.lineTo(at.x + 3 * px, at.y - 3 * px)
+    ctx.lineTo(at.x + 3 * px, at.y + 1 * px)
+    ctx.stroke()
+    ctx.strokeStyle = accent
+    ctx.lineWidth = px
   }
 
   // 'white' rather than a token: handles are white in both themes

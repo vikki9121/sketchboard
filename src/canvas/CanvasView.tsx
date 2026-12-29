@@ -5,15 +5,17 @@ import { bindEnds, bindTargetAt, BIND_GAP, followBindings, unbindMoved } from '.
 import { fromClipboard, toClipboard } from '../scene/clipboard'
 import {
   elementsWithin, handlesFor, hitTest, inBox, moveEnd, resizeElement, rotateElements, scaleGroup,
-  snapAngle, touches, unionBounds,
+  snapAngle, snapToGrid, touches, unionBounds, withFrameContents,
 } from '../scene/geometry'
 import { createElement, createPath, expandGroups, fitPoints, moveElements } from '../scene/scene'
 import type { Element, Point } from '../scene/types'
-import { selectedElements, styleFor, useEditor, type Tool } from '../store/editor'
+import { copyable, selectedElements, styleFor, useEditor, type Tool } from '../store/editor'
 import { useTheme } from '../store/theme'
+import { useUi } from '../store/ui'
 import { insertImages } from './images'
+import { followLink } from './navigate'
 import { angleTo, pivotOf, squareCorner, type Gesture } from './gestures'
-import { render, ROTATE_GAP, SELECT_PAD } from './render'
+import { linkBadge, render, ROTATE_GAP, SELECT_PAD } from './render'
 import { isShape, textSize } from './text'
 import { panBy, screenToWorld, zoomAt } from './view'
 
@@ -24,7 +26,7 @@ const STICKY_SIZE = 160
 const SHORTCUTS: Record<string, Tool> = {
   h: 'hand', v: 'select', '1': 'select', r: 'rectangle', '2': 'rectangle', d: 'diamond', '3': 'diamond',
   o: 'ellipse', '4': 'ellipse', a: 'arrow', '5': 'arrow', l: 'line', '6': 'line', p: 'freedraw', '7': 'freedraw',
-  t: 'text', '8': 'text', n: 'sticky', '9': 'sticky', e: 'eraser', '0': 'eraser',
+  f: 'frame', t: 'text', '8': 'text', n: 'sticky', '9': 'sticky', e: 'eraser', '0': 'eraser',
 }
 
 const CURSORS: Partial<Record<Tool, string>> = { select: 'default', text: 'text', hand: 'grab' }
@@ -60,7 +62,7 @@ export function CanvasView() {
         // Looked up again, as it may have moved or been deleted since the pointer found it
         const current = elements.find((el) => el.id === hovered?.id && !el.isDeleted) ?? null
         render(canvas, {
-          elements, view, files, redraw: draw, editingId, draft, marquee, erasing, hovered: current, selected: selectedElements(state),
+          elements, view, files, redraw: draw, grid: useUi.getState().grid, editingId, draft, marquee, erasing, hovered: current, selected: selectedElements(state),
         })
       })
     }
@@ -72,6 +74,10 @@ export function CanvasView() {
 
     const tolerance = () => 8 / useEditor.getState().view.zoom
     const reach = () => tolerance() + BIND_GAP
+
+    /** Onto the grid when it is shown; Ctrl or Cmd held places freely. */
+    const snap = (p: Point, event: MouseEvent) =>
+      useUi.getState().grid && !event.ctrlKey && !event.metaKey ? snapToGrid(p) : p
 
     const editable = (el: Element | null): el is Element =>
       !!el && (el.type === 'text' || el.type === 'sticky' || isShape(el))
@@ -137,7 +143,11 @@ export function CanvasView() {
       const { defaults } = useEditor.getState()
       if (gesture.kind === 'shape') {
         const end = shift ? squareCorner(gesture.start, to) : to
-        return createElement(gesture.type, gesture.start, end, { ...styleFor(gesture.type, defaults), seed })
+        const name =
+          gesture.type === 'frame'
+            ? { text: `Frame ${useEditor.getState().elements.filter((el) => el.type === 'frame' && !el.isDeleted).length + 1}` }
+            : {}
+        return createElement(gesture.type, gesture.start, end, { ...styleFor(gesture.type, defaults), ...name, seed })
       }
       if (gesture.kind === 'path') {
         const end = shift ? snapAngle(gesture.start, to) : to
@@ -199,7 +209,7 @@ export function CanvasView() {
         return
       }
       state.begin()
-      gesture = { kind: 'move', start: world, screenStart: screen, ids, dragging: false }
+      gesture = { kind: 'move', start: world, screenStart: screen, ids: withFrameContents(state.elements, ids), dragging: false }
     }
 
     const onPointerDown = (event: PointerEvent) => {
@@ -227,12 +237,12 @@ export function CanvasView() {
         gesture = { kind: 'pan', last: screen }
       } else if (event.button !== 0) {
         return
-      } else if (tool === 'rectangle' || tool === 'diamond' || tool === 'ellipse' || tool === 'sticky') {
+      } else if (tool === 'rectangle' || tool === 'diamond' || tool === 'ellipse' || tool === 'sticky' || tool === 'frame') {
         state.select([])
-        gesture = { kind: 'shape', type: tool, start: world, screenStart: screen }
+        gesture = { kind: 'shape', type: tool, start: snap(world, event), screenStart: screen }
       } else if (tool === 'arrow' || tool === 'line') {
         state.select([])
-        gesture = { kind: 'path', type: tool, start: world, screenStart: screen }
+        gesture = { kind: 'path', type: tool, start: snap(world, event), screenStart: screen }
       } else if (tool === 'freedraw') {
         state.select([])
         gesture = { kind: 'freedraw', points: [world] }
@@ -242,7 +252,15 @@ export function CanvasView() {
         gesture = { kind: 'erase', last: world }
         eraseAlong(world, world)
       } else {
-        startSelect(event, world, screen)
+        const linked = state.elements.find((el) => {
+          if (el.isDeleted || !el.link) return false
+          const at = linkBadge(el, state.view.zoom)
+          return Math.hypot(at.x - world.x, at.y - world.y) <= 10 / state.view.zoom
+        })
+        if (linked) {
+          pointers.delete(event.pointerId)
+          followLink(linked.link!)
+        } else startSelect(event, world, screen)
       }
       updateCursor()
       draw()
@@ -275,7 +293,7 @@ export function CanvasView() {
         }
         case 'shape':
         case 'path':
-          draft = dragged(world, event.shiftKey, draft?.seed ?? 1)
+          draft = dragged(snap(world, event), event.shiftKey, draft?.seed ?? 1)
           if (draft) draft.id = 'draft'
           if (gesture.kind === 'path' && gesture.type === 'arrow') {
             hovered = bindTargetAt(state.elements, world, reach(), gesture.start)
@@ -292,12 +310,21 @@ export function CanvasView() {
           const { start, screenStart, ids } = gesture
           if (!gesture.dragging && Math.hypot(screen.x - screenStart.x, screen.y - screenStart.y) < DRAG_THRESHOLD) return
           gesture.dragging = true
-          state.update((before) => moveElements(unbindMoved(before, ids), ids, world.x - start.x, world.y - start.y))
+          state.update((before) => {
+            let dx = world.x - start.x
+            let dy = world.y - start.y
+            // The selection's top left corner is what lands on the grid
+            const box = unionBounds(before.filter((el) => ids.includes(el.id)))
+            const to = snap({ x: box.x + dx, y: box.y + dy }, event)
+            dx = to.x - box.x
+            dy = to.y - box.y
+            return moveElements(unbindMoved(before, ids), ids, dx, dy)
+          })
           break
         }
         case 'resize': {
           const { handle, offset, originals } = gesture
-          const to = { x: world.x - offset.x, y: world.y - offset.y }
+          const to = snap({ x: world.x - offset.x, y: world.y - offset.y }, event)
           let next: Element[]
           if (handle === 'start' || handle === 'end') {
             const other = handlesFor(originals).find((h) => h.handle !== handle)!.at
@@ -357,11 +384,11 @@ export function CanvasView() {
         if (gesture.kind === 'shape' && gesture.type === 'sticky') {
           const { x, y } = gesture.start
           const element = big
-            ? dragged(world, event.shiftKey, 1)!
+            ? dragged(snap(world, event), event.shiftKey, 1)!
             : createElement('sticky', { x, y }, { x: x + STICKY_SIZE, y: y + STICKY_SIZE }, styleFor('sticky', state.defaults))
           flushSync(() => state.startText(element))
         } else if (big) {
-          state.add(dragged(world, event.shiftKey, draft?.seed && draft.seed > 1 ? draft.seed : randomSeed())!)
+          state.add(dragged(snap(world, event), event.shiftKey, draft?.seed && draft.seed > 1 ? draft.seed : randomSeed())!)
         }
       } else if (gesture.kind === 'freedraw') {
         // A single tap still leaves a dot
@@ -481,7 +508,7 @@ export function CanvasView() {
       // Text the user highlighted on the page is what they meant to copy
       if (keysTaken(event) || window.getSelection()?.toString()) return
       const state = useEditor.getState()
-      const selected = selectedElements(state)
+      const selected = copyable(state)
       if (!selected.length) return
       event.preventDefault()
       event.clipboardData?.setData('text/plain', toClipboard(selected))
@@ -535,6 +562,7 @@ export function CanvasView() {
     // Text measured or drawn before the handwriting font arrives would be wrong
     document.fonts.load('24px Caveat').then(draw)
     const unsubscribeTheme = useTheme.subscribe(draw)
+    const unsubscribeUi = useUi.subscribe(draw)
     const unsubscribeEditor = useEditor.subscribe((state, previous) => {
       if (state.tool !== previous.tool) {
         hovered = null
@@ -563,6 +591,7 @@ export function CanvasView() {
       resize.disconnect()
       system.removeEventListener('change', draw)
       unsubscribeTheme()
+      unsubscribeUi()
       unsubscribeEditor()
     }
   }, [])

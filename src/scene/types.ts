@@ -34,7 +34,7 @@ export interface Element {
   groupIds: string[]
   /** Arrows, lines and free-draw: relative to x and y. */
   points?: Point[]
-  /** Text, sticky notes and labels inside shapes. */
+  /** Text, sticky notes, labels inside shapes and frame names. */
   text?: string
   fontSize?: number
   /** Rectangles and diamonds. */
@@ -44,6 +44,8 @@ export interface Element {
   endBinding?: string
   /** Images: the key in the scene's files. */
   fileId?: string
+  /** A web address, or '#element:<id>' for another element on the board. */
+  link?: string
 }
 
 export type Files = Record<string, { mimeType: string; dataURL: string }>
