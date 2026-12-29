@@ -1,0 +1,11 @@
+{
+  "name": "Sketchboard",
+  "short_name": "Sketchboard",
+  "description": "A hand-drawn whiteboard that keeps your drawings on your own device.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#FBF9F4",
+  "theme_color": "#096F6A",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

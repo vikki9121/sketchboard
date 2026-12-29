@@ -11,6 +11,15 @@ import { Design } from './pages/Design'
 import { Editor } from './pages/Editor'
 import './store/theme'
 
+// Only in a built app: a cached copy would get in the way while developing
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+      // Blocked or unsupported: the app still works, just not offline
+    })
+  })
+}
+
 const isDesign = location.pathname.replace(/\/(index\.html)?$/, '').endsWith('/design')
 
 createRoot(document.getElementById('root')!).render(

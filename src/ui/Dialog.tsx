@@ -15,7 +15,11 @@ export function Dialog({ open, title, onClose, children }: Props) {
 
   useEffect(() => {
     const dialog = ref.current!
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      // showModal picks the close button; React's autoFocus runs too early to prevent it
+      dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    }
     else if (!open && dialog.open) dialog.close()
   }, [open])
 

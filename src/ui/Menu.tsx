@@ -9,6 +9,8 @@ export interface MenuItem {
   destructive?: boolean
   /** Makes the item one choice of a set. */
   checked?: boolean
+  /** An on/off switch, when `checked` is not one choice of a set. */
+  checkbox?: boolean
   onSelect?: () => void
   items?: MenuItem[]
 }
@@ -71,7 +73,7 @@ function MenuList({ items, label, onClose, onBack }: ListProps) {
         <div key={item.label} className="menu-row" onMouseLeave={() => setOpenSub(null)}>
           <button
             type="button"
-            role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+            role={item.checked === undefined ? 'menuitem' : item.checkbox ? 'menuitemcheckbox' : 'menuitemradio'}
             aria-checked={item.checked}
             aria-disabled={item.disabled || undefined}
             aria-haspopup={item.items ? 'menu' : undefined}

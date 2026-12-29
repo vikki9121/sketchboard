@@ -1,10 +1,18 @@
-import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Copy, Group, Trash2, Ungroup } from 'lucide-react'
+import {
+  ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, BookPlus, Copy, ExternalLink, Group, Link, Link2, Trash2,
+  Ungroup,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Element, ElementType, FillStyle } from '../scene/types'
 import { isDrawingTool, selectedElements, styleFor, useEditor, type Style } from '../store/editor'
+import { followLink } from '../canvas/navigate'
+import { copyElementLink, editLink } from '../commands'
+import { updateElements } from '../scene/scene'
+import { addSelectionToLibrary } from '../store/library'
 import { SegmentedControl } from './SegmentedControl'
 import { Slider } from './Slider'
 import { Swatches, type Swatch } from './Swatches'
+import { TextInput } from './TextInput'
 
 const HUES = ['Default', 'Orange', 'Green', 'Blue', 'Purple', 'Red']
 const STROKES: Swatch[] = HUES.map((name, i) => ({ value: `ink-${i + 1}`, name }))
@@ -48,8 +56,18 @@ export function PropertiesPanel() {
     return values.every((v) => v === values[0]) ? (values[0] as Style[K] | undefined) : undefined
   }
 
+  const single = selected.length === 1 ? selected[0] : null
+
+  const rename = (text: string) =>
+    state.apply((elements) => updateElements(elements, [single!.id], () => ({ text })), `name:${single!.id}`)
+
   return (
     <aside className="panel card" aria-label="Properties">
+      {single?.type === 'frame' && (
+        <div className="field">
+          <TextInput label="Frame name" value={single.text ?? ''} onChange={rename} />
+        </div>
+      )}
       <Swatches label="Stroke" options={STROKES} value={common('stroke')} onChange={(stroke) => setStyle({ stroke })} />
       {has(FILLED) && (
         <Swatches label="Background" options={BACKGROUNDS} value={common('fill', FILLED)} onChange={(fill) => setStyle({ fill })} />
@@ -119,6 +137,10 @@ export function PropertiesPanel() {
             <div className="actions">
               <Action label="Duplicate" icon={<Copy size={18} />} onClick={state.duplicate} />
               <Action label="Delete" icon={<Trash2 size={18} />} onClick={state.deleteSelected} />
+              <Action label="Add to library" icon={<BookPlus size={18} />} onClick={addSelectionToLibrary} />
+              {single && <Action label="Add or edit link" icon={<Link size={18} />} onClick={editLink} />}
+              {single && <Action label="Copy link to element" icon={<Link2 size={18} />} onClick={copyElementLink} />}
+              {single?.link && <Action label="Open link" icon={<ExternalLink size={18} />} onClick={() => followLink(single.link!)} />}
               {selected.length > 1 && <Action label="Group" icon={<Group size={18} />} onClick={state.group} />}
               {selected.some((el) => el.groupIds.length) && (
                 <Action label="Ungroup" icon={<Ungroup size={18} />} onClick={state.ungroup} />

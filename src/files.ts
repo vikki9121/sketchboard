@@ -22,7 +22,7 @@ export const defaultName = () => `sketch-${new Date().toISOString().slice(0, 10)
 
 let picker: HTMLInputElement | null = null
 
-function pick(accept: string, multiple: boolean, done: (files: File[]) => void) {
+export function pick(accept: string, multiple: boolean, done: (files: File[]) => void) {
   // Held on to, so it is not collected while the system dialog is open
   picker = document.createElement('input')
   picker.type = 'file'
