@@ -34,17 +34,26 @@ export interface Element {
   groupIds: string[]
   /** Arrows, lines and free-draw: relative to x and y. */
   points?: Point[]
-  /** Text and sticky notes. */
+  /** Text, sticky notes and labels inside shapes. */
   text?: string
   fontSize?: number
   /** Rectangles and diamonds. */
   rounded?: boolean
+  /** Arrows: the element each end is attached to. */
+  startBinding?: string
+  endBinding?: string
+  /** Images: the key in the scene's files. */
+  fileId?: string
 }
+
+export type Files = Record<string, { mimeType: string; dataURL: string }>
 
 export interface AppState {
   scrollX: number
   scrollY: number
   zoom: number
+  /** Canvas colour, as a token name or CSS colour. The theme's own when absent. */
+  background?: string
 }
 
 export interface Scene {
@@ -53,5 +62,5 @@ export interface Scene {
   /** Array order is layer order; the last element is on top. */
   elements: Element[]
   appState: AppState
-  files: Record<string, { mimeType: string; dataURL: string }>
+  files: Files
 }

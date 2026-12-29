@@ -1,4 +1,4 @@
-import type { Element, ElementType, Point, Scene } from './types'
+import type { Element, ElementType, Files, Point, Scene } from './types'
 
 export const MIN_ZOOM = 0.1
 export const MAX_ZOOM = 30
@@ -107,9 +107,13 @@ export const ungroupElements = (elements: Element[], ids: readonly string[]) =>
 export function cloneElements(sources: Element[], offset: Point): Element[] {
   const groups = new Map<string, string>()
   const regroup = (id: string) => groups.get(id) ?? groups.set(id, crypto.randomUUID()).get(id)!
+  const ids = new Map(sources.map((el) => [el.id, crypto.randomUUID() as string]))
   return sources.map((el) => ({
     ...el,
-    id: crypto.randomUUID(),
+    id: ids.get(el.id)!,
+    // An arrow copied without its target comes loose
+    ...(el.startBinding && { startBinding: ids.get(el.startBinding) }),
+    ...(el.endBinding && { endBinding: ids.get(el.endBinding) }),
     x: el.x + offset.x,
     y: el.y + offset.y,
     version: 1,
@@ -140,7 +144,10 @@ export function reorder(elements: Element[], ids: readonly string[], move: Layer
 export function serialize(scene: Scene): string {
   // A text box still being typed in may be empty; stored, it would be an invisible object
   const kept = scene.elements.filter((el) => !el.isDeleted && !(el.type === 'text' && !el.text?.trim()))
-  return JSON.stringify({ ...scene, elements: kept })
+  // Pictures no element uses any more are left behind
+  const used = new Set(kept.map((el) => el.fileId))
+  const files = Object.fromEntries(Object.entries(scene.files).filter(([id]) => used.has(id)))
+  return JSON.stringify({ ...scene, elements: kept, files })
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -149,6 +156,20 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
 const PATHS = ['arrow', 'line', 'freedraw']
+
+const optionalString = (value: unknown) => value === undefined || typeof value === 'string'
+
+/** Keeps only embedded images, so a file cannot make the app fetch an address of its choosing. */
+export function readFiles(value: unknown): Files {
+  if (!isObject(value)) return {}
+  const files: Files = {}
+  for (const [id, file] of Object.entries(value)) {
+    if (isObject(file) && typeof file.dataURL === 'string' && /^data:image\/[\w.+-]+[;,]/.test(file.dataURL)) {
+      files[id] = { mimeType: String(file.mimeType), dataURL: file.dataURL }
+    }
+  }
+  return files
+}
 
 export function isElement(value: unknown): value is Element {
   if (!isObject(value)) return false
@@ -163,7 +184,9 @@ export function isElement(value: unknown): value is Element {
     typeof value.isDeleted === 'boolean' &&
     Array.isArray(value.groupIds) &&
     (!PATHS.includes(type as string) || validPoints) &&
-    ((type !== 'text' && type !== 'sticky') || (typeof text === 'string' && isNumber(fontSize)))
+    ((type !== 'text' && type !== 'sticky') || typeof text === 'string') &&
+    (text === undefined || (typeof text === 'string' && isNumber(fontSize))) &&
+    [value.startBinding, value.endBinding, value.fileId].every(optionalString)
   )
 }
 
@@ -191,10 +214,11 @@ export function restore(text: string): { scene: Scene; complete: boolean } | nul
   if (isObject(app) && isNumber(app.scrollX) && isNumber(app.scrollY) && isNumber(app.zoom)) {
     const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, app.zoom))
     scene.appState = { scrollX: app.scrollX, scrollY: app.scrollY, zoom }
+    if (typeof app.background === 'string') scene.appState.background = app.background
   } else {
     complete = false
   }
-  if (isObject(data.files)) scene.files = data.files as Scene['files']
+  scene.files = readFiles(data.files)
 
   return { scene, complete }
 }
