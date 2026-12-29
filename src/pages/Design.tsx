@@ -4,6 +4,9 @@ import { useTheme, type ThemePreference } from '../store/theme'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { Menu } from '../ui/Menu'
+import { SegmentedControl } from '../ui/SegmentedControl'
+import { Slider } from '../ui/Slider'
+import { Swatches } from '../ui/Swatches'
 import { Toggle } from '../ui/Toggle'
 import { ToolButton } from '../ui/ToolButton'
 import { Toolbar, ToolbarDivider } from '../ui/Toolbar'
@@ -22,6 +25,9 @@ export function Design() {
   const [tool, setTool] = useState('select')
   const [on, setOn] = useState(true)
   const [open, setOpen] = useState(false)
+  const [ink, setInk] = useState('ink-1')
+  const [width, setWidth] = useState(2)
+  const [opacity, setOpacity] = useState(100)
   const [last, setLast] = useState('nothing yet')
 
   return (
@@ -70,6 +76,33 @@ export function Design() {
         <Toggle label="Background" checked={on} onChange={setOn} />
         <Toggle label="Off" checked={false} onChange={() => {}} />
         <Toggle label="Disabled" checked disabled onChange={() => {}} />
+      </Section>
+
+      <Section title="Swatch, SegmentedControl, Slider">
+        <div className="card design-panel">
+          <Swatches
+            label="Stroke"
+            value={ink}
+            onChange={setInk}
+            options={[
+              { value: 'transparent', name: 'None' },
+              { value: 'ink-1', name: 'Default' },
+              { value: 'ink-4', name: 'Blue' },
+              { value: 'tint-2', name: 'Orange tint' },
+            ]}
+          />
+          <SegmentedControl
+            label="Stroke width"
+            value={width}
+            onChange={setWidth}
+            options={[
+              { value: 1, label: 'Thin' },
+              { value: 2, label: 'Medium' },
+              { value: 4, label: 'Bold' },
+            ]}
+          />
+          <Slider label="Opacity" value={opacity} onChange={setOpacity} />
+        </div>
       </Section>
 
       <Section title="Dialog">

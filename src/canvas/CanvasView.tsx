@@ -1,22 +1,38 @@
 import { useEffect, useRef } from 'react'
-import { createElement, hitTest } from '../scene/scene'
+import { flushSync } from 'react-dom'
+import { fromClipboard, toClipboard } from '../scene/clipboard'
+import {
+  elementsWithin, handlesFor, hitTest, inBox, moveEnd, resizeElement, rotateElements, scaleGroup,
+  snapAngle, touches, unionBounds,
+} from '../scene/geometry'
+import { createElement, createPath, expandGroups, fitPoints, moveElements } from '../scene/scene'
 import type { Element, Point } from '../scene/types'
-import { useEditor, type Tool } from '../store/editor'
+import { selectedElements, styleFor, useEditor, type Tool } from '../store/editor'
 import { useTheme } from '../store/theme'
-import { render } from './render'
+import { angleTo, pivotOf, squareCorner, type Gesture } from './gestures'
+import { render, ROTATE_GAP, SELECT_PAD } from './render'
+import { textSize } from './text'
 import { panBy, screenToWorld, zoomAt } from './view'
 
 /** Screen pixels the pointer must travel before a press becomes a drag. */
 const DRAG_THRESHOLD = 3
+const STICKY_SIZE = 160
 
-type Gesture =
-  | { kind: 'idle' }
-  | { kind: 'pan'; last: Point }
-  | { kind: 'draw'; start: Point; screenStart: Point }
-  | { kind: 'move'; id: string; screenStart: Point; last: Point; moved: Point; dragging: boolean }
-  | { kind: 'pinch'; distance: number; middle: Point }
+const SHORTCUTS: Record<string, Tool> = {
+  h: 'hand', v: 'select', '1': 'select', r: 'rectangle', '2': 'rectangle', d: 'diamond', '3': 'diamond',
+  o: 'ellipse', '4': 'ellipse', a: 'arrow', '5': 'arrow', l: 'line', '6': 'line', p: 'freedraw', '7': 'freedraw',
+  t: 'text', '8': 'text', n: 'sticky', '9': 'sticky', e: 'eraser', '0': 'eraser',
+}
 
-const SHORTCUTS: Record<string, Tool> = { h: 'hand', v: 'select', '1': 'select', r: 'rectangle', '2': 'rectangle' }
+const CURSORS: Partial<Record<Tool, string>> = { select: 'default', text: 'text', hand: 'grab' }
+
+/** Where typing, or a focused control, needs the keys for itself. */
+function keysTaken(event: Event) {
+  const target = event.target as HTMLElement
+  if (target.closest('textarea, input:not([type="radio"], [type="range"]), [role="menu"], dialog')) return true
+  const { code } = event as KeyboardEvent
+  return target.matches('input') && /^(Arrow|Space|Home|End)/.test(code ?? '')
+}
 
 export function CanvasView() {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -24,26 +40,26 @@ export function CanvasView() {
   useEffect(() => {
     const canvas = ref.current!
     const pointers = new Map<number, Point>()
+    const erasing = new Set<string>()
     let gesture: Gesture = { kind: 'idle' }
     let draft: Element | null = null
-    let hoverId: string | null = null
+    let marquee: { x: number; y: number; width: number; height: number } | null = null
+    let hovered: Element | null = null
+    let pointerAt: Point | null = null
     let spaceHeld = false
     let frame = 0
 
     const draw = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        const { elements, view, selectedId } = useEditor.getState()
-        render(canvas, { elements, view, selectedId, hoverId, draft })
+        const state = useEditor.getState()
+        const { elements, view, editingId } = state
+        // Looked up again, as it may have moved or been deleted since the pointer found it
+        const current = elements.find((el) => el.id === hovered?.id && !el.isDeleted) ?? null
+        render(canvas, {
+          elements, view, editingId, draft, marquee, erasing, hovered: current, selected: selectedElements(state),
+        })
       })
-    }
-
-    const updateCursor = () => {
-      const { tool } = useEditor.getState()
-      let cursor = tool === 'rectangle' ? 'crosshair' : hoverId ? 'move' : 'default'
-      if (tool === 'hand' || spaceHeld) cursor = 'grab'
-      if (gesture.kind === 'pan') cursor = 'grabbing'
-      canvas.style.cursor = cursor
     }
 
     const local = (event: MouseEvent): Point => {
@@ -51,29 +67,135 @@ export function CanvasView() {
       return { x: event.clientX - rect.left, y: event.clientY - rect.top }
     }
 
+    const tolerance = () => 8 / useEditor.getState().view.zoom
+
+    /** The selection handle under a world point, if any. */
+    const handleAt = (world: Point, touch: boolean) => {
+      const state = useEditor.getState()
+      const px = 1 / state.view.zoom
+      const reach = (touch ? 16 : 8) * px
+      return handlesFor(selectedElements(state), SELECT_PAD * px, ROTATE_GAP * px)
+        .reverse()
+        .find(({ at }) => Math.hypot(at.x - world.x, at.y - world.y) <= reach)
+    }
+
+    const updateCursor = () => {
+      const { tool } = useEditor.getState()
+      let cursor = CURSORS[tool] ?? 'crosshair'
+      if (tool === 'select' && hovered) cursor = 'move'
+      if (tool === 'select' && pointerAt) {
+        const handle = handleAt(pointerAt, false)?.handle
+        if (handle) cursor = handle === 'rotate' ? 'grab' : handle === 'start' || handle === 'end' ? 'move' : `${handle}-resize`
+      }
+      if (spaceHeld) cursor = 'grab'
+      if (gesture.kind === 'pan') cursor = 'grabbing'
+      canvas.style.cursor = cursor
+    }
+
     const pinchState = () => {
       const [a, b] = [...pointers.values()]
-      return {
-        distance: Math.hypot(a.x - b.x, a.y - b.y),
-        middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-      }
+      return { distance: Math.hypot(a.x - b.x, a.y - b.y), middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
+    }
+
+    const reset = () => {
+      draft = null
+      marquee = null
+      erasing.clear()
+      gesture = { kind: 'idle' }
     }
 
     /** Drops the current gesture and puts back anything it had changed. */
     const cancel = () => {
-      if (gesture.kind === 'move' && gesture.dragging) {
-        useEditor.getState().move(gesture.id, -gesture.moved.x, -gesture.moved.y)
+      if (gesture.kind === 'move' || gesture.kind === 'resize' || gesture.kind === 'rotate') {
+        useEditor.getState().rollback()
       }
-      draft = null
-      gesture = { kind: 'idle' }
+      reset()
       draw()
     }
 
-    const onPointerDown = (event: PointerEvent) => {
+    const eraseAlong = (from: Point, to: Point) => {
+      const { elements, view } = useEditor.getState()
+      const steps = Math.max(1, Math.ceil((Math.hypot(to.x - from.x, to.y - from.y) * view.zoom) / 4))
+      for (let i = 0; i <= steps; i++) {
+        const p = { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }
+        const hit = elements.filter((el) => touches(el, p, tolerance())).map((el) => el.id)
+        for (const id of expandGroups(elements, hit)) erasing.add(id)
+      }
+    }
+
+    /** The element being dragged out, from the gesture's start to the pointer. */
+    const dragged = (to: Point, shift: boolean, seed: number): Element | null => {
+      const { defaults } = useEditor.getState()
+      if (gesture.kind === 'shape') {
+        const end = shift ? squareCorner(gesture.start, to) : to
+        return createElement(gesture.type, gesture.start, end, { ...styleFor(gesture.type, defaults), seed })
+      }
+      if (gesture.kind === 'path') {
+        const end = shift ? snapAngle(gesture.start, to) : to
+        return createPath(gesture.type, [gesture.start, end], { ...styleFor(gesture.type, defaults), seed })
+      }
+      if (gesture.kind === 'freedraw') {
+        return createPath('freedraw', gesture.points, { ...styleFor('freedraw', defaults), seed })
+      }
+      return null
+    }
+
+    const newText = (at: Point) => {
       const state = useEditor.getState()
-      if (!state.hydrated) return
+      const size = state.defaults.fontSize
+      const origin = { x: at.x, y: at.y - (size * 1.25) / 2 }
+      const box = textSize('', size)
+      const end = { x: origin.x + box.width, y: origin.y + box.height }
+      // Rendered at once so the text box can take focus while still handling the tap
+      flushSync(() => state.startText(createElement('text', origin, end, styleFor('text', state.defaults))))
+    }
+
+    const startSelect = (event: PointerEvent, world: Point, screen: Point) => {
+      const state = useEditor.getState()
+      const selected = selectedElements(state)
+
+      const grabbed = handleAt(world, event.pointerType === 'touch')
+      if (grabbed) {
+        state.begin()
+        if (grabbed.handle === 'rotate') {
+          const about = pivotOf(selected, unionBounds(selected))
+          gesture = { kind: 'rotate', about, from: angleTo(about, world), originals: selected }
+        } else {
+          // Drag from where the handle really is, not from its padded position on screen
+          const exact = handlesFor(selected).find((h) => h.handle === grabbed.handle)!.at
+          const offset = { x: world.x - exact.x, y: world.y - exact.y }
+          gesture = { kind: 'resize', handle: grabbed.handle, offset, originals: selected }
+        }
+        return
+      }
+
+      const hit = hitTest(state.elements, world, tolerance())
+      let ids = state.selectedIds
+      if (hit) {
+        const whole = expandGroups(state.elements, [hit.id])
+        if (event.shiftKey) {
+          ids = ids.includes(hit.id) ? ids.filter((id) => !whole.includes(id)) : [...new Set([...ids, ...whole])]
+          state.select(ids)
+          if (!ids.includes(hit.id)) return
+        } else if (!ids.includes(hit.id)) {
+          ids = whole
+          state.select(ids)
+        }
+      } else if (!(selected.length > 1 && inBox(world, unionBounds(selected)))) {
+        const keep = event.shiftKey ? ids : []
+        state.select(keep)
+        gesture = { kind: 'marquee', start: world, keep }
+        return
+      }
+      state.begin()
+      gesture = { kind: 'move', start: world, screenStart: screen, ids, dragging: false }
+    }
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (!useEditor.getState().hydrated) return
       event.preventDefault()
-      // Leave whatever had focus without focusing the canvas, which would ring the whole page on the next key
+      // Leave whatever had focus (which finishes any text) without focusing the canvas,
+      // which would ring the whole page on the next key
       ;(document.activeElement as HTMLElement | null)?.blur()
       canvas.setPointerCapture(event.pointerId)
       const screen = local(event)
@@ -86,21 +208,30 @@ export function CanvasView() {
       }
       if (pointers.size > 2) return
 
+      const state = useEditor.getState()
       const world = screenToWorld(screen, state.view)
-      hoverId = null
-      if (event.button === 1 || (event.button === 0 && (spaceHeld || state.tool === 'hand'))) {
+      const { tool } = state
+      hovered = null
+      if (event.button === 1 || (event.button === 0 && (spaceHeld || tool === 'hand'))) {
         gesture = { kind: 'pan', last: screen }
       } else if (event.button !== 0) {
         return
-      } else if (state.tool === 'rectangle') {
-        state.select(null)
-        gesture = { kind: 'draw', start: world, screenStart: screen }
+      } else if (tool === 'rectangle' || tool === 'diamond' || tool === 'ellipse' || tool === 'sticky') {
+        state.select([])
+        gesture = { kind: 'shape', type: tool, start: world, screenStart: screen }
+      } else if (tool === 'arrow' || tool === 'line') {
+        state.select([])
+        gesture = { kind: 'path', type: tool, start: world, screenStart: screen }
+      } else if (tool === 'freedraw') {
+        state.select([])
+        gesture = { kind: 'freedraw', points: [world] }
+      } else if (tool === 'text') {
+        gesture = { kind: 'text', at: world }
+      } else if (tool === 'eraser') {
+        gesture = { kind: 'erase', last: world }
+        eraseAlong(world, world)
       } else {
-        const hit = hitTest(state.elements, world, 8 / state.view.zoom)
-        state.select(hit?.id ?? null)
-        if (hit) {
-          gesture = { kind: 'move', id: hit.id, screenStart: screen, last: world, moved: { x: 0, y: 0 }, dragging: false }
-        }
+        startSelect(event, world, screen)
       }
       updateCursor()
       draw()
@@ -111,15 +242,11 @@ export function CanvasView() {
       const screen = local(event)
       if (pointers.has(event.pointerId)) pointers.set(event.pointerId, screen)
       const world = screenToWorld(screen, state.view)
+      pointerAt = world
 
       switch (gesture.kind) {
         case 'idle': {
-          const next =
-            state.tool === 'select' && !spaceHeld
-              ? (hitTest(state.elements, world, 8 / state.view.zoom)?.id ?? null)
-              : null
-          if (next === hoverId) return
-          hoverId = next
+          hovered = state.tool === 'select' && !spaceHeld ? hitTest(state.elements, world, tolerance()) : null
           updateCursor()
           break
         }
@@ -127,20 +254,6 @@ export function CanvasView() {
           state.setView(panBy(state.view, screen.x - gesture.last.x, screen.y - gesture.last.y))
           gesture.last = screen
           break
-        case 'draw':
-          draft = createElement('rectangle', gesture.start, world, { id: 'draft', seed: draft?.seed ?? 1 })
-          break
-        case 'move': {
-          const { screenStart, last, id } = gesture
-          if (!gesture.dragging && Math.hypot(screen.x - screenStart.x, screen.y - screenStart.y) < DRAG_THRESHOLD) return
-          gesture.dragging = true
-          const dx = world.x - last.x
-          const dy = world.y - last.y
-          gesture.last = world
-          gesture.moved = { x: gesture.moved.x + dx, y: gesture.moved.y + dy }
-          state.move(id, dx, dy)
-          break
-        }
         case 'pinch': {
           if (pointers.size < 2) return
           const next = pinchState()
@@ -149,6 +262,64 @@ export function CanvasView() {
           gesture = { kind: 'pinch', ...next }
           break
         }
+        case 'shape':
+        case 'path':
+          draft = dragged(world, event.shiftKey, draft?.seed ?? 1)
+          if (draft) draft.id = 'draft'
+          break
+        case 'freedraw': {
+          const last = gesture.points[gesture.points.length - 1]
+          if (Math.hypot(world.x - last.x, world.y - last.y) * state.view.zoom < 2) return
+          gesture.points.push(world)
+          draft = { ...dragged(world, false, 1)!, id: 'draft' }
+          break
+        }
+        case 'move': {
+          const { start, screenStart, ids } = gesture
+          if (!gesture.dragging && Math.hypot(screen.x - screenStart.x, screen.y - screenStart.y) < DRAG_THRESHOLD) return
+          gesture.dragging = true
+          state.update((before) => moveElements(before, ids, world.x - start.x, world.y - start.y))
+          break
+        }
+        case 'resize': {
+          const { handle, offset, originals } = gesture
+          const to = { x: world.x - offset.x, y: world.y - offset.y }
+          let next: Element[]
+          if (handle === 'start' || handle === 'end') {
+            const other = handlesFor(originals).find((h) => h.handle !== handle)!.at
+            next = [moveEnd(originals[0], handle, event.shiftKey ? snapAngle(other, to) : to)]
+          } else if (originals.length === 1) {
+            next = [resizeElement(originals[0], handle, to, event.shiftKey)]
+            const [el] = next
+            if (el.type === 'text') Object.assign(el, textSize(el.text!, el.fontSize!))
+          } else {
+            next = scaleGroup(originals, handle, to)
+          }
+          state.update((before) => replace(before, next))
+          break
+        }
+        case 'rotate': {
+          const { about, from, originals } = gesture
+          let delta = angleTo(about, world) - from
+          if (event.shiftKey) {
+            const step = Math.PI / 12
+            const base = originals.length === 1 ? originals[0].angle : 0
+            delta = Math.round((base + delta) / step) * step - base
+          }
+          state.update((before) => replace(before, rotateElements(originals, about, delta)))
+          break
+        }
+        case 'marquee': {
+          const { start, keep } = gesture
+          marquee = fitPoints([start, world])
+          const inside = elementsWithin(state.elements, marquee).map((el) => el.id)
+          state.select([...new Set([...keep, ...expandGroups(state.elements, inside)])])
+          break
+        }
+        case 'erase':
+          eraseAlong(gesture.last, world)
+          gesture.last = world
+          break
       }
       draw()
     }
@@ -156,19 +327,40 @@ export function CanvasView() {
     const onPointerUp = (event: PointerEvent) => {
       if (!pointers.delete(event.pointerId)) return
       const state = useEditor.getState()
-      if (gesture.kind === 'draw') {
-        const screen = local(event)
-        const big =
-          Math.abs(screen.x - gesture.screenStart.x) >= DRAG_THRESHOLD &&
-          Math.abs(screen.y - gesture.screenStart.y) >= DRAG_THRESHOLD
-        if (big) {
-          const end = screenToWorld(screen, state.view)
-          state.add(createElement('rectangle', gesture.start, end, draft ? { seed: draft.seed } : {}))
-          state.setTool('select')
+      const screen = local(event)
+      const world = screenToWorld(screen, state.view)
+
+      if (gesture.kind === 'shape' || gesture.kind === 'path') {
+        const dx = Math.abs(screen.x - gesture.screenStart.x)
+        const dy = Math.abs(screen.y - gesture.screenStart.y)
+        const big = gesture.kind === 'path' ? Math.hypot(dx, dy) >= DRAG_THRESHOLD : Math.min(dx, dy) >= DRAG_THRESHOLD
+        if (gesture.kind === 'shape' && gesture.type === 'sticky') {
+          const { x, y } = gesture.start
+          const element = big
+            ? dragged(world, event.shiftKey, 1)!
+            : createElement('sticky', { x, y }, { x: x + STICKY_SIZE, y: y + STICKY_SIZE }, styleFor('sticky', state.defaults))
+          flushSync(() => state.startText(element))
+        } else if (big) {
+          state.add(dragged(world, event.shiftKey, draft?.seed && draft.seed > 1 ? draft.seed : randomSeed())!)
         }
-        draft = null
+      } else if (gesture.kind === 'freedraw') {
+        // A single tap still leaves a dot
+        const [first] = gesture.points
+        // Canvas skips a line of no length, so the dot is given a very short one
+        const points = gesture.points.length > 1 ? gesture.points : [first, { x: first.x + 0.1, y: first.y }]
+        state.add(createPath('freedraw', points, styleFor('freedraw', state.defaults)))
+        // Pencil strokes follow one another, so the pencil stays in hand
+        state.setTool('freedraw')
+      } else if (gesture.kind === 'text') {
+        const hit = hitTest(state.elements, gesture.at, tolerance())
+        if (hit?.type === 'text') flushSync(() => state.editText(hit.id))
+        else newText(gesture.at)
+      } else if (gesture.kind === 'erase') {
+        state.remove([...erasing])
+      } else if (gesture.kind === 'move' || gesture.kind === 'resize' || gesture.kind === 'rotate') {
+        state.commit()
       }
-      gesture = { kind: 'idle' }
+      reset()
       updateCursor()
       draw()
     }
@@ -176,6 +368,21 @@ export function CanvasView() {
     const onPointerCancel = (event: PointerEvent) => {
       pointers.delete(event.pointerId)
       cancel()
+    }
+
+    const onPointerLeave = () => {
+      pointerAt = null
+      hovered = null
+      draw()
+    }
+
+    const onDoubleClick = (event: MouseEvent) => {
+      const state = useEditor.getState()
+      if (state.tool !== 'select' || !state.hydrated) return
+      const world = screenToWorld(local(event), state.view)
+      const hit = hitTest(state.elements, world, tolerance())
+      if (hit?.type === 'text' || hit?.type === 'sticky') flushSync(() => state.editText(hit.id))
+      else if (!hit) newText(world)
     }
 
     const onWheel = (event: WheelEvent) => {
@@ -188,15 +395,33 @@ export function CanvasView() {
       setView(zoomAt(view, local(event), view.zoom * Math.exp(-delta * speed)))
     }
 
+    const onCommandKey = (event: KeyboardEvent) => {
+      const state = useEditor.getState()
+      const key = event.key.toLowerCase()
+      const commands: Record<string, () => void> = {
+        z: event.shiftKey ? state.redo : state.undo,
+        y: state.redo,
+        a: state.selectAll,
+        d: state.duplicate,
+        g: event.shiftKey ? state.ungroup : state.group,
+      }
+      const bracket = { BracketLeft: ['backward', 'back'], BracketRight: ['forward', 'front'] } as const
+      const layer = bracket[event.code as keyof typeof bracket]
+      const run = layer ? () => state.layer(layer[event.shiftKey ? 1 : 0]) : commands[key]
+      if (!run) return
+      event.preventDefault()
+      cancel()
+      run()
+    }
+
     const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement
-      if (target.closest('input, textarea, select, [contenteditable], [role="menu"], dialog')) return
-      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (keysTaken(event) || event.altKey) return
+      if (event.ctrlKey || event.metaKey) return onCommandKey(event)
       const state = useEditor.getState()
 
       if (event.code === 'Space') {
         // Space still presses a button that was reached with the keyboard
-        if (target.matches('button:focus-visible')) return
+        if ((event.target as HTMLElement).matches('button:focus-visible')) return
         event.preventDefault()
         spaceHeld = true
       } else if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -205,7 +430,10 @@ export function CanvasView() {
         state.deleteSelected()
       } else if (event.key === 'Escape') {
         cancel()
-        state.select(null)
+        state.select([])
+        state.setTool('select')
+      } else if (event.key.toLowerCase() === 'q') {
+        state.toggleLock()
       } else {
         const tool = SHORTCUTS[event.key.toLowerCase()]
         if (!tool) return
@@ -221,6 +449,30 @@ export function CanvasView() {
       updateCursor()
     }
 
+    const onCopy = (event: ClipboardEvent) => {
+      // Text the user highlighted on the page is what they meant to copy
+      if (keysTaken(event) || window.getSelection()?.toString()) return
+      const state = useEditor.getState()
+      const selected = selectedElements(state)
+      if (!selected.length) return
+      event.preventDefault()
+      event.clipboardData?.setData('text/plain', toClipboard(selected))
+      if (event.type === 'cut') state.deleteSelected()
+    }
+
+    const onPaste = (event: ClipboardEvent) => {
+      if (keysTaken(event)) return
+      const sources = fromClipboard(event.clipboardData?.getData('text/plain') ?? '')
+      if (!sources.length) return
+      event.preventDefault()
+      // Under the pointer if it is over the canvas, otherwise just off the original
+      const box = unionBounds(sources)
+      const offset = pointerAt
+        ? { x: pointerAt.x - box.x - box.width / 2, y: pointerAt.y - box.y - box.height / 2 }
+        : { x: 12, y: 12 }
+      useEditor.getState().insert(sources, offset)
+    }
+
     const onBlur = () => {
       spaceHeld = false
       pointers.clear()
@@ -232,18 +484,28 @@ export function CanvasView() {
     canvas.addEventListener('pointermove', onPointerMove)
     canvas.addEventListener('pointerup', onPointerUp)
     canvas.addEventListener('pointercancel', onPointerCancel)
+    canvas.addEventListener('pointerleave', onPointerLeave)
+    canvas.addEventListener('dblclick', onDoubleClick)
     canvas.addEventListener('wheel', onWheel, { passive: false })
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
+    document.addEventListener('copy', onCopy)
+    document.addEventListener('cut', onCopy)
+    document.addEventListener('paste', onPaste)
 
     const resize = new ResizeObserver(draw)
     resize.observe(canvas)
     const system = window.matchMedia('(prefers-color-scheme: dark)')
     system.addEventListener('change', draw)
+    // Text measured or drawn before the handwriting font arrives would be wrong
+    document.fonts.load('24px Caveat').then(draw)
     const unsubscribeTheme = useTheme.subscribe(draw)
-    const unsubscribeEditor = useEditor.subscribe(() => {
-      updateCursor()
+    const unsubscribeEditor = useEditor.subscribe((state, previous) => {
+      if (state.tool !== previous.tool) {
+        hovered = null
+        updateCursor()
+      }
       draw()
     })
     updateCursor()
@@ -255,10 +517,15 @@ export function CanvasView() {
       canvas.removeEventListener('pointermove', onPointerMove)
       canvas.removeEventListener('pointerup', onPointerUp)
       canvas.removeEventListener('pointercancel', onPointerCancel)
+      canvas.removeEventListener('pointerleave', onPointerLeave)
+      canvas.removeEventListener('dblclick', onDoubleClick)
       canvas.removeEventListener('wheel', onWheel)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
+      document.removeEventListener('copy', onCopy)
+      document.removeEventListener('cut', onCopy)
+      document.removeEventListener('paste', onPaste)
       resize.disconnect()
       system.removeEventListener('change', draw)
       unsubscribeTheme()
@@ -272,7 +539,14 @@ export function CanvasView() {
       className="canvas"
       role="application"
       tabIndex={0}
-      aria-label="Drawing canvas. R draws rectangles, V selects, H pans, Delete removes the selection."
+      aria-label="Drawing canvas. Press a tool's key, shown on its toolbar button, then drag. Delete removes the selection."
     />
   )
+}
+
+const randomSeed = () => 1 + Math.floor(Math.random() * 2 ** 31)
+
+function replace(elements: Element[], changed: Element[]) {
+  const byId = new Map(changed.map((el) => [el.id, el]))
+  return elements.map((el) => byId.get(el.id) ?? el)
 }

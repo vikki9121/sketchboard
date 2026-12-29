@@ -10,14 +10,39 @@ body {
 .canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .canvas:focus-visible { outline-offset: -2px; }
 
-.top-left, .top-centre, .bottom-left, .save-error { position: absolute; z-index: 1; }
+.top-left, .top-centre, .bottom-left, .save-error, .panel { position: absolute; z-index: 1; }
 .top-left { top: var(--space-4); left: var(--space-4); }
-.top-centre { top: var(--space-4); left: 50%; transform: translateX(-50%); }
-.bottom-left { bottom: var(--space-4); left: var(--space-4); display: flex; padding: var(--space-1); }
+/* The full-width strip lets the toolbar wrap; only the toolbar itself takes clicks */
+.top-centre { top: var(--space-4); left: 72px; right: 72px; display: flex; justify-content: center; pointer-events: none; }
+.top-centre > * { pointer-events: auto; }
+.bottom-left { bottom: var(--space-4); left: var(--space-4); display: flex; gap: var(--space-2); }
+.control-group { display: flex; padding: var(--space-1); }
 .save-error { bottom: var(--space-4); right: var(--space-4); margin: 0; padding: var(--space-2) var(--space-3); color: var(--color-danger); }
+.panel {
+  top: 84px;
+  left: var(--space-4);
+  width: var(--panel-width);
+  max-height: calc(100% - 84px - 80px);
+  overflow: auto;
+  padding: var(--space-3);
+}
 
-@media (max-width: 480px) {
-  .top-centre { top: auto; bottom: 84px; }
+/* Positioned over the element it edits; size, colour and rotation are set inline */
+.text-editor {
+  position: absolute;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  resize: none;
+  font-family: var(--font-hand);
+  caret-color: var(--color-accent);
+}
+.text-editor:focus-visible { outline: none; }
+
+@media (max-width: 720px) {
+  .top-centre { top: auto; bottom: 80px; left: var(--space-2); right: var(--space-2); }
+  .panel { top: 72px; left: var(--space-4); max-height: 36%; }
 }
 
 .welcome {
@@ -41,3 +66,4 @@ body {
 .design section > h2 { font-size: var(--text-xs); color: var(--color-text-muted); text-transform: uppercase; }
 .design a { color: var(--color-accent); }
 .design-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.design-panel { width: var(--panel-width); padding: var(--space-3); }
