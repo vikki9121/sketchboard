@@ -73,7 +73,8 @@ export function CanvasView() {
       const state = useEditor.getState()
       if (!state.hydrated) return
       event.preventDefault()
-      canvas.focus()
+      // Leave whatever had focus without focusing the canvas, which would ring the whole page on the next key
+      ;(document.activeElement as HTMLElement | null)?.blur()
       canvas.setPointerCapture(event.pointerId)
       const screen = local(event)
       pointers.set(event.pointerId, screen)

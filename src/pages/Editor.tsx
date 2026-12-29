@@ -81,7 +81,7 @@ export function Editor() {
           <p>
             Your drawings are kept in this browser only.
             <br />
-            Press R, then drag to draw your first box.
+            Pick the rectangle, then drag to draw a box.
           </p>
         </div>
       )}

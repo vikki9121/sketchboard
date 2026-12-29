@@ -17,7 +17,7 @@ body {
 .save-error { bottom: var(--space-4); right: var(--space-4); margin: 0; padding: var(--space-2) var(--space-3); color: var(--color-danger); }
 
 @media (max-width: 480px) {
-  .top-centre { top: auto; bottom: 72px; }
+  .top-centre { top: auto; bottom: 84px; }
 }
 
 .welcome {
@@ -38,6 +38,6 @@ body {
 
 .design { height: 100%; overflow: auto; padding: var(--space-5) var(--space-5) var(--space-8); }
 .design header { display: flex; align-items: baseline; gap: var(--space-4); }
-.design h2 { font-size: var(--text-xs); color: var(--color-text-muted); text-transform: uppercase; }
+.design section > h2 { font-size: var(--text-xs); color: var(--color-text-muted); text-transform: uppercase; }
 .design a { color: var(--color-accent); }
 .design-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
