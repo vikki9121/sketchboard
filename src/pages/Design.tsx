@@ -1,12 +1,15 @@
 import { Hand, Menu as MenuIcon, MousePointer2, Square, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTheme, type ThemePreference } from '../store/theme'
+import { useToast } from '../store/toast'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { Menu } from '../ui/Menu'
 import { SegmentedControl } from '../ui/SegmentedControl'
 import { Slider } from '../ui/Slider'
 import { Swatches } from '../ui/Swatches'
+import { TextInput } from '../ui/TextInput'
+import { Toasts } from '../ui/Toasts'
 import { Toggle } from '../ui/Toggle'
 import { ToolButton } from '../ui/ToolButton'
 import { Toolbar, ToolbarDivider } from '../ui/Toolbar'
@@ -28,6 +31,8 @@ export function Design() {
   const [ink, setInk] = useState('ink-1')
   const [width, setWidth] = useState(2)
   const [opacity, setOpacity] = useState(100)
+  const [name, setName] = useState('my sketch')
+  const show = useToast((s) => s.show)
   const [last, setLast] = useState('nothing yet')
 
   return (
@@ -103,6 +108,19 @@ export function Design() {
           />
           <Slider label="Opacity" value={opacity} onChange={setOpacity} />
         </div>
+      </Section>
+
+      <Section title="TextInput">
+        <TextInput label="File name" value={name} onChange={setName} />
+        <TextInput label="With an error" value="" error="Give the file a name." onChange={() => {}} />
+        <TextInput label="Disabled" value="locked" disabled onChange={() => {}} />
+      </Section>
+
+      <Section title="Toast">
+        {(['info', 'success', 'error'] as const).map((kind) => (
+          <Button key={kind} onClick={() => show(`This is an ${kind} message.`, kind)}>{kind}</Button>
+        ))}
+        <Toasts />
       </Section>
 
       <Section title="Dialog">

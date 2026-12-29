@@ -27,8 +27,8 @@ export function startAutosave(): () => void {
     if (!dirty) return
     dirty = false
     const saving = revision
-    const { elements, files, view } = useEditor.getState()
-    write(KEY, serialize({ ...createScene(), elements, files, appState: view })).then(
+    const { elements, files, view, background } = useEditor.getState()
+    write(KEY, serialize({ ...createScene(), elements, files, appState: { ...view, background } })).then(
       () => {
         if (saving === revision) useEditor.setState({ saveState: 'saved' })
       },
@@ -49,7 +49,8 @@ export function startAutosave(): () => void {
       useEditor.getState().hydrate(scene)
       useEditor.setState({ saveState: 'saved' })
       unsubscribe = useEditor.subscribe((state, previous) => {
-        if (state.elements === previous.elements && state.view === previous.view) return
+        const saved = ['elements', 'files', 'view', 'background'] as const
+        if (saved.every((key) => state[key] === previous[key])) return
         revision++
         dirty = true
         if (state.saveState !== 'pending') useEditor.setState({ saveState: 'pending' })

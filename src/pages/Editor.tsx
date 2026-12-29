@@ -1,18 +1,24 @@
 import {
-  Circle, Copy, Diamond, Eraser, Group, Hand, Lock, LockOpen, Menu as MenuIcon, Minus, Monitor, Moon,
-  MousePointer2, MoveUpRight, Pencil, Plus, Redo2, Slash, Square, StickyNote, Sun, SunMoon, Trash2, Type, Undo2,
+  Circle, Copy, Diamond, Download, Eraser, FolderOpen, Group, Hand, ImagePlus, Lock, LockOpen, Menu as MenuIcon, Minus, Monitor, Moon,
+  MousePointer2, MoveUpRight, PaintBucket, Pencil, PencilRuler, Plus, Redo2, RotateCcw, Save, Slash, Square, StickyNote, Sun, SunMoon, Trash2, Type, Undo2,
   Ungroup,
 } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
 import { CanvasView } from '../canvas/CanvasView'
+import { cssColour } from '../canvas/colour'
+import { insertImages } from '../canvas/images'
 import { TextEditor } from '../canvas/TextEditor'
-import { zoomAt } from '../canvas/view'
+import { screenToWorld, zoomAt } from '../canvas/view'
+import { isDrawingFile, openDrawing, pickDrawing, pickImages, saveDrawing } from '../files'
 import { startAutosave } from '../persist/autosave'
 import { useEditor, type Tool } from '../store/editor'
 import { useTheme, type ThemePreference } from '../store/theme'
 import { Button } from '../ui/Button'
+import { Dialog } from '../ui/Dialog'
+import { ExportDialog } from '../ui/ExportDialog'
 import { Menu } from '../ui/Menu'
 import { PropertiesPanel } from '../ui/PropertiesPanel'
+import { Toasts } from '../ui/Toasts'
 import { ToolButton } from '../ui/ToolButton'
 import { Toolbar, ToolbarDivider } from '../ui/Toolbar'
 
@@ -36,6 +42,26 @@ const THEMES: { value: ThemePreference; label: string; icon: ReactNode }[] = [
   { value: 'system', label: 'System', icon: <Monitor size={16} /> },
 ]
 
+const BACKGROUNDS = [
+  { value: 'bg', label: 'Default' },
+  { value: 'surface', label: 'Warm grey' },
+  { value: 'paper-4', label: 'Blue' },
+  { value: 'paper-3', label: 'Green' },
+  { value: 'paper-2', label: 'Orange' },
+  { value: 'paper-6', label: 'Pink' },
+]
+
+function onDrop(event: DragEvent) {
+  event.preventDefault()
+  const files = [...event.dataTransfer.files]
+  const drawing = files.find(isDrawingFile)
+  if (drawing) openDrawing(drawing)
+  else {
+    const { view } = useEditor.getState()
+    insertImages(files, screenToWorld({ x: event.clientX, y: event.clientY }, view))
+  }
+}
+
 function setZoom(zoom: number) {
   const { view, setView } = useEditor.getState()
   setView(zoomAt(view, { x: window.innerWidth / 2, y: window.innerHeight / 2 }, zoom))
@@ -51,30 +77,73 @@ export function Editor() {
   const some = selectedIds.length > 0
   const { preference, setPreference } = useTheme()
 
+  const [dialog, setDialog] = useState<'export' | 'reset' | null>(null)
+
   useEffect(() => startAutosave(), [])
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || (event.target as HTMLElement).closest('dialog')) return
+      const key = event.key.toLowerCase()
+      const run =
+        key === 's' && !event.shiftKey
+          ? saveDrawing
+          : key === 'o' && !event.shiftKey
+            ? pickDrawing
+            : key === 'e' && event.shiftKey
+              ? () => {
+                  useEditor.getState().finishText()
+                  setDialog('export')
+                }
+              : null
+      if (!run) return
+      event.preventDefault()
+      run()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   return (
-    <main className="editor" data-save-state={saveState}>
+    <main
+      className="editor"
+      data-save-state={saveState}
+      style={{ background: cssColour(state.background) }}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={onDrop}
+    >
       <div className="top-left">
         <Menu
           label="Main menu"
           icon={<MenuIcon size={20} />}
           items={[
-            { label: 'Undo', icon: <Undo2 size={16} />, shortcut: 'Ctrl+Z', disabled: !canUndo, onSelect: state.undo },
-            { label: 'Redo', icon: <Redo2 size={16} />, shortcut: 'Ctrl+Shift+Z', disabled: !canRedo, onSelect: state.redo },
-            { label: 'Select all', shortcut: 'Ctrl+A', disabled: isEmpty, onSelect: state.selectAll },
-            { label: 'Duplicate', icon: <Copy size={16} />, shortcut: 'Ctrl+D', disabled: !some, onSelect: state.duplicate },
-            { label: 'Group', icon: <Group size={16} />, shortcut: 'Ctrl+G', disabled: selectedIds.length < 2, onSelect: state.group },
-            { label: 'Ungroup', icon: <Ungroup size={16} />, shortcut: 'Ctrl+Shift+G', disabled: !some, onSelect: state.ungroup },
+            { label: 'Open', icon: <FolderOpen size={16} />, shortcut: 'Ctrl+O', onSelect: pickDrawing },
+            { label: 'Save to file', icon: <Save size={16} />, shortcut: 'Ctrl+S', onSelect: saveDrawing },
+            { label: 'Export image', icon: <Download size={16} />, shortcut: 'Ctrl+Shift+E', onSelect: () => setDialog('export') },
+            { label: 'Insert image', icon: <ImagePlus size={16} />, shortcut: 'I', onSelect: pickImages },
             {
-              label: 'Delete selection',
-              icon: <Trash2 size={16} />,
-              shortcut: 'Del',
-              disabled: !some,
-              destructive: true,
-              onSelect: state.deleteSelected,
+              label: 'Edit',
+              icon: <PencilRuler size={16} />,
+              items: [
+                { label: 'Undo', icon: <Undo2 size={16} />, disabled: !canUndo, onSelect: state.undo },
+                { label: 'Redo', icon: <Redo2 size={16} />, disabled: !canRedo, onSelect: state.redo },
+                { label: 'Select all', disabled: isEmpty, onSelect: state.selectAll },
+                { label: 'Duplicate', icon: <Copy size={16} />, disabled: !some, onSelect: state.duplicate },
+                { label: 'Group', icon: <Group size={16} />, disabled: selectedIds.length < 2, onSelect: state.group },
+                { label: 'Ungroup', icon: <Ungroup size={16} />, disabled: !some, onSelect: state.ungroup },
+                { label: 'Delete selection', icon: <Trash2 size={16} />, disabled: !some, destructive: true, onSelect: state.deleteSelected },
+              ],
             },
             { label: 'Reset zoom', onSelect: () => setZoom(1) },
+            {
+              label: 'Canvas background',
+              icon: <PaintBucket size={16} />,
+              items: BACKGROUNDS.map(({ value, label }) => ({
+                label,
+                checked: state.background === value,
+                onSelect: () => state.setBackground(value),
+              })),
+            },
             {
               label: 'Theme',
               icon: <SunMoon size={16} />,
@@ -85,6 +154,7 @@ export function Editor() {
                 onSelect: () => setPreference(theme.value),
               })),
             },
+            { label: 'Reset the canvas', icon: <RotateCcw size={16} />, destructive: true, onSelect: () => setDialog('reset') },
           ]}
         />
       </div>
@@ -110,6 +180,7 @@ export function Editor() {
               onClick={() => state.setTool(item.tool)}
             />
           ))}
+          <ToolButton icon={<ImagePlus size={20} />} label="Insert image" shortcut="I" onClick={pickImages} />
         </Toolbar>
       </div>
 
@@ -126,6 +197,10 @@ export function Editor() {
             <br />
             Pick a shape, then drag to draw it.
           </p>
+          <Button variant="primary" onClick={pickDrawing}>
+            <FolderOpen size={16} />
+            Open a file
+          </Button>
         </div>
       )}
 
@@ -150,6 +225,24 @@ export function Editor() {
           </Button>
         </div>
       </div>
+
+      {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
+      <Dialog open={dialog === 'reset'} title="Reset the canvas?" onClose={() => setDialog(null)}>
+        <p>This clears everything on the board and resets its background. Undo brings the drawing back until you close the page.</p>
+        <div className="dialog-actions">
+          <Button
+            variant="danger"
+            onClick={() => {
+              state.reset()
+              setDialog(null)
+            }}
+          >
+            Reset
+          </Button>
+          <Button onClick={() => setDialog(null)}>Cancel</Button>
+        </div>
+      </Dialog>
+      <Toasts />
 
       {saveState === 'error' && (
         <p className="save-error card" role="alert">

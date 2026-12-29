@@ -2,9 +2,10 @@ import rough from 'roughjs'
 import type { Drawable, Options } from 'roughjs/bin/core'
 import type { RoughCanvas } from 'roughjs/bin/canvas'
 import { handlesFor, hasEnds, unionBounds, type Box } from '../scene/geometry'
-import type { AppState, Element, Point } from '../scene/types'
-import { colourReader } from './colour'
-import { font, LINE_HEIGHT, STICKY_PADDING, stickyLines } from './text'
+import type { AppState, Element, Files, Point } from '../scene/types'
+import { colourOf, screenPalette, type ColourOf } from './colour'
+import { imageFor } from './images'
+import { font, layoutText, LINE_HEIGHT } from './text'
 
 /** Screen pixels between an element and its selection box, and up to the rotate handle. */
 export const SELECT_PAD = 4
@@ -46,7 +47,7 @@ function arrowhead(points: Point[], options: Options): Drawable[] {
 }
 
 /** Sketchy outlines, drawn at the origin so that moving an element does not regenerate them. */
-function drawablesFor(el: Element, stroke: string, fill: string | undefined): Drawable[] {
+export function drawablesFor(el: Element, stroke: string, fill: string | undefined): Drawable[] {
   const { width: w, height: h, points = [] } = el
   const key = JSON.stringify([w, h, el.seed, el.strokeWidth, el.roughness, el.fillStyle, el.rounded, el.points, stroke, fill])
   const hit = cache.get(el.id)
@@ -95,12 +96,13 @@ function pencil(ctx: CanvasRenderingContext2D, points: Point[], width: number, c
   ctx.stroke()
 }
 
-function drawElement(
+export function drawElement(
   ctx: CanvasRenderingContext2D,
   rc: RoughCanvas,
   el: Element,
-  colour: ReturnType<typeof colourReader>,
-  hideText: boolean,
+  colour: ColourOf,
+  image: (id: string) => HTMLImageElement | null,
+  hideText = false,
 ) {
   const stroke = colour(el.stroke) ?? 'transparent'
   ctx.translate(el.x + el.width / 2, el.y + el.height / 2)
@@ -108,26 +110,36 @@ function drawElement(
   ctx.translate(-el.width / 2, -el.height / 2)
 
   if (el.type === 'freedraw') pencil(ctx, el.points!, el.strokeWidth, stroke)
-  else for (const drawable of drawablesFor(el, stroke, colour(el.fill))) rc.draw(drawable)
+  else if (el.type === 'image') {
+    const picture = image(el.fileId ?? '')
+    if (picture) ctx.drawImage(picture, 0, 0, el.width, el.height)
+    else {
+      // Still loading, or the file it came from did not include it
+      ctx.strokeStyle = stroke
+      ctx.strokeRect(0, 0, el.width, el.height)
+    }
+  } else for (const drawable of drawablesFor(el, stroke, colour(el.fill))) rc.draw(drawable)
 
   if (hideText || !el.text || !el.fontSize) return
-  const sticky = el.type === 'sticky'
-  const lines = sticky ? stickyLines(el.text, el.fontSize, el.width) : el.text.split('\n')
-  const pad = sticky ? STICKY_PADDING : 0
-  if (sticky) {
+  const { lines, x, y, align } = layoutText(el)
+  if (el.type === 'sticky') {
     ctx.beginPath()
     ctx.rect(0, 0, el.width, el.height)
     ctx.clip()
   }
   ctx.font = font(el.fontSize)
   ctx.fillStyle = stroke
+  ctx.textAlign = align
   ctx.textBaseline = 'middle'
-  lines.forEach((line, i) => ctx.fillText(line, pad, pad + (i + 0.5) * el.fontSize! * LINE_HEIGHT))
+  lines.forEach((line, i) => ctx.fillText(line, x, y + (i + 0.5) * el.fontSize! * LINE_HEIGHT))
 }
 
 export interface Frame {
   elements: Element[]
   view: AppState
+  files: Files
+  /** Called when a picture that was not ready has loaded. */
+  redraw: () => void
   selected: Element[]
   hovered: Element | null
   draft: Element | null
@@ -149,7 +161,8 @@ export function render(canvas: HTMLCanvasElement, frame: Frame) {
   }
 
   const { view, selected, hovered, draft, editingId, marquee, erasing } = frame
-  const colour = colourReader()
+  const colour = colourOf(screenPalette())
+  const image = (id: string) => imageFor(id, frame.files, frame.redraw)
   const scale = dpr * view.zoom
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, width, height)
@@ -161,7 +174,7 @@ export function render(canvas: HTMLCanvasElement, frame: Frame) {
     if (el.isDeleted) continue
     ctx.save()
     ctx.globalAlpha = (el.opacity / 100) * (erasing.has(el.id) ? 0.3 : 1)
-    drawElement(ctx, rc, el, colour, el.id === editingId)
+    drawElement(ctx, rc, el, colour, image, el.id === editingId)
     ctx.restore()
   }
 

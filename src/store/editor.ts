@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { followBindings } from '../scene/binding'
 import { emptyHistory, record, redo, undo, type History } from '../scene/history'
 import {
   addElement, cloneElements, createScene, deleteElements, expandGroups, groupElements, reorder,
@@ -36,6 +37,7 @@ export function styleFor(type: ElementType, defaults: Defaults): Partial<Element
 interface EditorState {
   elements: Element[]
   files: Scene['files']
+  background: string
   view: AppState
   tool: Tool
   /** Keeps the drawing tool selected after it has been used. */
@@ -50,6 +52,11 @@ interface EditorState {
   hydrated: boolean
 
   hydrate: (scene: Scene) => void
+  setBackground: (background: string) => void
+  addFile: (id: string, file: Scene['files'][string]) => void
+  /** Replaces the drawing with one read from a file. Undo brings the old one back. */
+  load: (drawing: { elements: Element[]; files: Scene['files']; background: string }, view: AppState) => void
+  reset: () => void
   setTool: (tool: Tool) => void
   toggleLock: () => void
   setView: (view: AppState) => void
@@ -91,6 +98,7 @@ let lastMerge = { key: '', at: 0 }
 export const useEditor = create<EditorState>()((set, get) => ({
   elements: empty.elements,
   files: empty.files,
+  background: 'bg',
   view: empty.appState,
   tool: 'select',
   locked: false,
@@ -112,7 +120,33 @@ export const useEditor = create<EditorState>()((set, get) => ({
   saveState: 'loading',
   hydrated: false,
 
-  hydrate: (scene) => set({ elements: scene.elements, files: scene.files, view: scene.appState, hydrated: true }),
+  hydrate: (scene) => {
+    const { background = 'bg', ...view } = scene.appState
+    set({ elements: scene.elements, files: scene.files, background, view, hydrated: true })
+  },
+  setBackground: (background) => set({ background }),
+  addFile: (id, file) => set((s) => ({ files: { ...s.files, [id]: file } })),
+  load: (drawing, view) => {
+    get().finishText()
+    get().commit()
+    set((s) => ({
+      elements: drawing.elements,
+      // Old pictures stay until the page closes, in case of undo
+      files: { ...s.files, ...drawing.files },
+      background: drawing.background,
+      view,
+      history: record(s.history, s.elements),
+      selectedIds: [],
+      tool: 'select',
+    }))
+  },
+  reset: () => {
+    get().finishText()
+    get().commit()
+    const live = get().elements.filter((el) => !el.isDeleted)
+    get().remove(live.map((el) => el.id))
+    set({ background: 'bg', view: empty.appState, selectedIds: [] })
+  },
   setTool: (tool) => {
     // Toolbar clicks leave focus in the text box, so finish it before changing tool
     get().finishText()
@@ -123,7 +157,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   select: (selectedIds) => set({ selectedIds }),
 
   begin: () => set((s) => ({ before: s.before ?? s.elements })),
-  update: (change) => set((s) => (s.before ? { elements: change(s.before) } : s)),
+  update: (change) => set((s) => (s.before ? { elements: followBindings(change(s.before)) } : s)),
   commit: () => {
     lastMerge = { key: '', at: 0 }
     set((s) => {
@@ -134,7 +168,8 @@ export const useEditor = create<EditorState>()((set, get) => ({
   rollback: () => set((s) => (s.before ? { elements: s.before, before: null } : s)),
   apply: (change, merge = '') => {
     const s = get()
-    const elements = change(s.elements)
+    // Attached arrows follow whatever the change moved
+    const elements = followBindings(change(s.elements))
     if (elements === s.elements) return
     // Inside another change, that change's commit records this too
     if (s.before) return set({ elements })
@@ -174,6 +209,12 @@ export const useEditor = create<EditorState>()((set, get) => ({
   },
   editText: (id) => {
     get().begin()
+    const element = get().elements.find((el) => el.id === id)
+    // A shape gets its label the first time it is opened
+    if (element && element.text === undefined) {
+      const { fontSize } = get().defaults
+      get().apply((elements) => updateElements(elements, [id], () => ({ text: '', fontSize })))
+    }
     set({ editingId: id, selectedIds: [] })
   },
   finishText: () => {
@@ -181,13 +222,18 @@ export const useEditor = create<EditorState>()((set, get) => ({
     if (!editingId) return
     const element = elements.find((el) => el.id === editingId)
     set({ editingId: null })
-    const isNew = !before?.some((el) => el.id === editingId)
+    const original = before?.find((el) => el.id === editingId)
     let kept = !!element
-    if (element?.type === 'text' && !element.text?.trim()) {
+    const blank = !element?.text?.trim()
+    if (element?.type === 'text' && blank) {
       kept = false
       // A text box that never held anything leaves no trace in the history
-      if (isNew) get().rollback()
-      else set({ elements: deleteElements(elements, [editingId]) })
+      if (!original) get().rollback()
+      else set({ elements: followBindings(deleteElements(elements, [editingId])) })
+    } else if (blank && original && !original.text?.trim()) {
+      // Opened a shape or note and typed nothing
+      get().rollback()
+      kept = true
     }
     get().commit()
     if (!locked) set({ tool: tool === 'hand' ? 'hand' : 'select', selectedIds: kept ? [editingId] : [] })

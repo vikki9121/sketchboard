@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
+import { pickImages } from '../files'
+import { bindEnds, bindTargetAt, BIND_GAP, followBindings, unbindMoved } from '../scene/binding'
 import { fromClipboard, toClipboard } from '../scene/clipboard'
 import {
   elementsWithin, handlesFor, hitTest, inBox, moveEnd, resizeElement, rotateElements, scaleGroup,
@@ -9,9 +11,10 @@ import { createElement, createPath, expandGroups, fitPoints, moveElements } from
 import type { Element, Point } from '../scene/types'
 import { selectedElements, styleFor, useEditor, type Tool } from '../store/editor'
 import { useTheme } from '../store/theme'
+import { insertImages } from './images'
 import { angleTo, pivotOf, squareCorner, type Gesture } from './gestures'
 import { render, ROTATE_GAP, SELECT_PAD } from './render'
-import { textSize } from './text'
+import { isShape, textSize } from './text'
 import { panBy, screenToWorld, zoomAt } from './view'
 
 /** Screen pixels the pointer must travel before a press becomes a drag. */
@@ -53,11 +56,11 @@ export function CanvasView() {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
         const state = useEditor.getState()
-        const { elements, view, editingId } = state
+        const { elements, view, editingId, files } = state
         // Looked up again, as it may have moved or been deleted since the pointer found it
         const current = elements.find((el) => el.id === hovered?.id && !el.isDeleted) ?? null
         render(canvas, {
-          elements, view, editingId, draft, marquee, erasing, hovered: current, selected: selectedElements(state),
+          elements, view, files, redraw: draw, editingId, draft, marquee, erasing, hovered: current, selected: selectedElements(state),
         })
       })
     }
@@ -68,6 +71,11 @@ export function CanvasView() {
     }
 
     const tolerance = () => 8 / useEditor.getState().view.zoom
+    const reach = () => tolerance() + BIND_GAP
+
+    const editable = (el: Element | null): el is Element =>
+      !!el && (el.type === 'text' || el.type === 'sticky' || isShape(el))
+    const openText = (id: string) => flushSync(() => useEditor.getState().editText(id))
 
     /** The selection handle under a world point, if any. */
     const handleAt = (world: Point, touch: boolean) => {
@@ -101,6 +109,7 @@ export function CanvasView() {
       draft = null
       marquee = null
       erasing.clear()
+      hovered = null
       gesture = { kind: 'idle' }
     }
 
@@ -132,7 +141,9 @@ export function CanvasView() {
       }
       if (gesture.kind === 'path') {
         const end = shift ? snapAngle(gesture.start, to) : to
-        return createPath(gesture.type, [gesture.start, end], { ...styleFor(gesture.type, defaults), seed })
+        const path = createPath(gesture.type, [gesture.start, end], { ...styleFor(gesture.type, defaults), seed })
+        // Attach and pull the ends to the shapes' edges, as they will be once released
+        return followBindings([...useEditor.getState().elements, bindEnds(useEditor.getState().elements, path, reach())]).at(-1)!
       }
       if (gesture.kind === 'freedraw') {
         return createPath('freedraw', gesture.points, { ...styleFor('freedraw', defaults), seed })
@@ -266,6 +277,9 @@ export function CanvasView() {
         case 'path':
           draft = dragged(world, event.shiftKey, draft?.seed ?? 1)
           if (draft) draft.id = 'draft'
+          if (gesture.kind === 'path' && gesture.type === 'arrow') {
+            hovered = bindTargetAt(state.elements, world, reach(), gesture.start)
+          }
           break
         case 'freedraw': {
           const last = gesture.points[gesture.points.length - 1]
@@ -278,7 +292,7 @@ export function CanvasView() {
           const { start, screenStart, ids } = gesture
           if (!gesture.dragging && Math.hypot(screen.x - screenStart.x, screen.y - screenStart.y) < DRAG_THRESHOLD) return
           gesture.dragging = true
-          state.update((before) => moveElements(before, ids, world.x - start.x, world.y - start.y))
+          state.update((before) => moveElements(unbindMoved(before, ids), ids, world.x - start.x, world.y - start.y))
           break
         }
         case 'resize': {
@@ -287,15 +301,20 @@ export function CanvasView() {
           let next: Element[]
           if (handle === 'start' || handle === 'end') {
             const other = handlesFor(originals).find((h) => h.handle !== handle)!.at
-            next = [moveEnd(originals[0], handle, event.shiftKey ? snapAngle(other, to) : to)]
+            const end = event.shiftKey ? snapAngle(other, to) : to
+            next = [bindEnds(state.elements.filter((el) => el.id !== originals[0].id), moveEnd(originals[0], handle, end), reach())]
+            if (originals[0].type === 'arrow') hovered = bindTargetAt(state.elements, end, reach(), other)
           } else if (originals.length === 1) {
-            next = [resizeElement(originals[0], handle, to, event.shiftKey)]
+            next = [resizeElement(originals[0], handle, to, event.shiftKey !== (originals[0].type === 'image'))]
             const [el] = next
             if (el.type === 'text') Object.assign(el, textSize(el.text!, el.fontSize!))
           } else {
             next = scaleGroup(originals, handle, to)
           }
-          state.update((before) => replace(before, next))
+          const ids = originals.map((el) => el.id)
+          // Stretching attached arrows along with other things takes them off targets left behind
+          const loose = handle !== 'start' && handle !== 'end' && originals.length > 1
+          state.update((before) => (loose ? unbindMoved(replace(before, next), ids) : replace(before, next)))
           break
         }
         case 'rotate': {
@@ -306,7 +325,8 @@ export function CanvasView() {
             const base = originals.length === 1 ? originals[0].angle : 0
             delta = Math.round((base + delta) / step) * step - base
           }
-          state.update((before) => replace(before, rotateElements(originals, about, delta)))
+          const ids = originals.map((el) => el.id)
+          state.update((before) => unbindMoved(replace(before, rotateElements(originals, about, delta)), ids))
           break
         }
         case 'marquee': {
@@ -353,7 +373,7 @@ export function CanvasView() {
         state.setTool('freedraw')
       } else if (gesture.kind === 'text') {
         const hit = hitTest(state.elements, gesture.at, tolerance())
-        if (hit?.type === 'text') flushSync(() => state.editText(hit.id))
+        if (hit?.type === 'text') openText(hit.id)
         else newText(gesture.at)
       } else if (gesture.kind === 'erase') {
         state.remove([...erasing])
@@ -381,7 +401,7 @@ export function CanvasView() {
       if (state.tool !== 'select' || !state.hydrated) return
       const world = screenToWorld(local(event), state.view)
       const hit = hitTest(state.elements, world, tolerance())
-      if (hit?.type === 'text' || hit?.type === 'sticky') flushSync(() => state.editText(hit.id))
+      if (editable(hit)) openText(hit.id)
       else if (!hit) newText(world)
     }
 
@@ -424,6 +444,14 @@ export function CanvasView() {
         if ((event.target as HTMLElement).matches('button:focus-visible')) return
         event.preventDefault()
         spaceHeld = true
+      } else if (event.key === 'Enter') {
+        // Enter still presses a focused button; otherwise it types into the selected shape
+        const selected = selectedElements(state)
+        if ((event.target as HTMLElement).closest('button, a') || selected.length !== 1 || !editable(selected[0])) return
+        event.preventDefault()
+        openText(selected[0].id)
+      } else if (event.key.toLowerCase() === 'i') {
+        pickImages()
       } else if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault()
         cancel()
@@ -462,6 +490,12 @@ export function CanvasView() {
 
     const onPaste = (event: ClipboardEvent) => {
       if (keysTaken(event)) return
+      const pictures = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith('image/'))
+      if (pictures.length) {
+        event.preventDefault()
+        insertImages(pictures, pointerAt ?? undefined)
+        return
+      }
       const sources = fromClipboard(event.clipboardData?.getData('text/plain') ?? '')
       if (!sources.length) return
       event.preventDefault()
