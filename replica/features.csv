@@ -36,8 +36,8 @@ Localization (i18n),settings,could,yes,no,
 Works offline (PWA),persistence,could,yes,yes,
 Text-to-diagram AI,ai,could,yes,no,Plus-leaning; needs an LLM key of your own
 Cloud-saved scenes and workspace,plus,could,yes,no,Plus feature; needs accounts and storage
-Presentations from frames,plus,could,yes,no,Plus feature
-PDF and PPTX export,plus,could,yes,no,Plus feature
+Presentations from frames,plus,could,yes,yes,Plus feature
+PDF and PPTX export,plus,could,yes,no,PDF done (pictures of pages); PPTX not built
 Public libraries directory,library,could,yes,skip,community content and hosting are not part of the product you can rebuild
 Hosted collab and share backend and its users,sharing,could,yes,skip,you run your own; no existing network
 Voice hangouts and screen sharing,plus,could,yes,skip,Plus realtime infra
@@ -51,7 +51,7 @@ Draw to shape (turn a sketch into a shape),drawing,could,yes,no,seen in More too
 Bucket fill,styling,could,yes,no,seen in More tools
 Mermaid to Excalidraw import,import,could,yes,no,seen under Generate
 Wireframe to code (AI),ai,could,yes,skip,needs a paid AI backend of the original; use your own LLM key if wanted
-Flowchart creation with Ctrl+arrow,editing,could,yes,no,hint shown when a shape is selected
+Flowchart creation with Ctrl+arrow,editing,could,yes,yes,hint shown when a shape is selected
 Canvas background colour and theme preferences,settings,could,yes,yes,seen in main menu
 Reset the canvas,editing,should,yes,yes,seen in main menu
 Export options (scale 1x-3x and background and dark mode and embed data),export,must,yes,yes,seen in export dialog

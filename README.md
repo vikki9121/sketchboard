@@ -28,7 +28,9 @@ Open the address it prints. The component page is at `/design`.
 | Edit text, a sticky note or a shape's label | Double-click it, or select it and press `Enter`; `Esc` or `Ctrl+Enter` to finish |
 | Attach an arrow | Start or end it on a shape; it follows when the shape moves |
 | Open, save to a file | `Ctrl+O`, `Ctrl+S` |
-| Export PNG or SVG, or copy | `Ctrl+Shift+E` |
+| Export PNG, SVG or PDF, or copy | `Ctrl+Shift+E`; a PDF can have one page per frame |
+| Grow a flowchart | Select a shape and press `Ctrl` with an arrow key |
+| Present frames | Main menu, Present frames; arrow keys or `Space` move, `Esc` stops. Order: top row first, left to right |
 | Command palette | `Ctrl+/` |
 | Find text | `Ctrl+F`; `Enter` and `Shift+Enter` step through |
 | Link to a web address or another element | `Ctrl+K`, then click the round badge to follow it |
