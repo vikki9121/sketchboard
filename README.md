@@ -19,11 +19,15 @@ Open the address it prints. The component page is at `/design`.
 | Rectangle, Diamond, Ellipse | `R` or `2`, `D` or `3`, `O` or `4` |
 | Arrow, Line, Draw | `A` or `5`, `L` or `6`, `P` or `7` |
 | Text, Sticky note, Eraser | `T` or `8`, `N` or `9`, `E` or `0` |
+| Insert image | `I`, paste, or drop a file on the board |
 | Keep the tool after using it | `Q` |
 
 | Action | How |
 | --- | --- |
-| Edit text or a sticky note | Double-click it; `Esc` or `Ctrl+Enter` to finish |
+| Edit text, a sticky note or a shape's label | Double-click it, or select it and press `Enter`; `Esc` or `Ctrl+Enter` to finish |
+| Attach an arrow | Start or end it on a shape; it follows when the shape moves |
+| Open, save to a file | `Ctrl+O`, `Ctrl+S` |
+| Export PNG or SVG, or copy | `Ctrl+Shift+E` |
 | Select several | Drag a box around them, `Shift`+click, or `Ctrl+A` |
 | Resize, rotate | Drag the handles; `Shift` keeps proportions or snaps the angle |
 | Undo, redo | `Ctrl+Z`, `Ctrl+Shift+Z` or `Ctrl+Y` |
@@ -36,7 +40,13 @@ Open the address it prints. The component page is at `/design`.
 
 On a Mac, use `Cmd` for `Ctrl`.
 
-Drawings are saved in this browser only. Clearing site data deletes them.
+Drawings are saved in this browser only, and clearing site data deletes them. Save to a file to keep a copy.
+
+## Files
+
+Save writes an `.excalidraw` file. Open reads that, and also PNG or SVG exports made with **Include drawing data** on.
+Only the top level of the `.excalidraw` format is publicly documented, so the element fields have not been checked
+against a specification or the original app. Dashed strokes, frames and embeds are not supported.
 
 ## Test
 

@@ -2,9 +2,9 @@ feature,area,priority,original,clone,notes
 Infinite canvas with pan and zoom,canvas,must,yes,yes,
 Rectangle diamond and ellipse shapes,drawing,must,yes,yes,
 Arrows and lines with arrowheads,drawing,must,yes,yes,
-Arrows bind to shapes and follow when moved,drawing,must,yes,no,
+Arrows bind to shapes and follow when moved,drawing,must,yes,yes,
 Free-draw pencil,drawing,must,yes,yes,
-Text elements and text inside shapes,drawing,must,yes,no,
+Text elements and text inside shapes,drawing,must,yes,yes,
 Eraser tool,drawing,must,yes,yes,
 Select move resize and rotate,editing,must,yes,yes,
 Multi-select and group,editing,must,yes,yes,
@@ -14,13 +14,13 @@ Properties panel (stroke fill width roughness opacity),styling,must,yes,yes,
 Hand-drawn rendering style,styling,must,yes,yes,use own rendering and font; do not ship their font
 Keyboard shortcuts for every tool,editing,must,yes,yes,reviews name this as a top strength
 Autosave to browser storage,persistence,must,yes,yes,docs warn storage is not permanent
-Save and open file (.excalidraw JSON),persistence,must,yes,no,
-Export PNG,export,must,yes,no,
-Export SVG,export,must,yes,no,
-Copy image to clipboard,export,must,yes,no,
+Save and open file (.excalidraw JSON),persistence,must,yes,yes,element fields not yet checked against a real .excalidraw file
+Export PNG,export,must,yes,yes,
+Export SVG,export,must,yes,yes,
+Copy image to clipboard,export,must,yes,yes,
 No account needed to start,onboarding,must,yes,yes,
 Dark mode,styling,should,yes,yes,
-Insert image onto canvas,drawing,should,yes,no,
+Insert image onto canvas,drawing,should,yes,yes,
 Shape library (personal),library,should,yes,no,free keeps it in the browser
 Import and export library file,library,should,yes,no,
 Read-only shareable snapshot link,sharing,should,yes,no,link is a snapshot; later edits do not update it
@@ -52,6 +52,6 @@ Bucket fill,styling,could,yes,no,seen in More tools
 Mermaid to Excalidraw import,import,could,yes,no,seen under Generate
 Wireframe to code (AI),ai,could,yes,skip,needs a paid AI backend of the original; use your own LLM key if wanted
 Flowchart creation with Ctrl+arrow,editing,could,yes,no,hint shown when a shape is selected
-Canvas background colour and theme preferences,settings,could,yes,no,seen in main menu
-Reset the canvas,editing,should,yes,no,seen in main menu
-Export options (scale 1x-3x and background and dark mode and embed data),export,must,yes,no,seen in export dialog
+Canvas background colour and theme preferences,settings,could,yes,yes,seen in main menu
+Reset the canvas,editing,should,yes,yes,seen in main menu
+Export options (scale 1x-3x and background and dark mode and embed data),export,must,yes,yes,seen in export dialog

@@ -45,6 +45,9 @@ interface Element {
   text?: string        // text and sticky
   fontSize?: number    // text and sticky
   rounded?: boolean    // rectangle and diamond
+  startBinding?: string  // arrow: id of the element the end is attached to
+  endBinding?: string
+  fileId?: string      // image: key in files
 }
 
 interface Scene {
@@ -58,7 +61,8 @@ interface Scene {
 
 - Screen position = `(world + scroll) * zoom`.
 - Colours are stored as token names so a drawing stays readable when the theme changes.
-- Arrow bindings and text inside shapes are added to `Element` in the phase that needs them.
+- `text` and `fontSize` on a shape are its label. `appState.background` is the canvas colour.
+- Save writes `.excalidraw`, converted in `src/scene/excalidraw.ts`.
 - Colours may also be `tint-1`..`tint-6`: the ink mixed into the background.
 - Undo keeps earlier element arrays in memory (100 steps); history is not saved.
 - Deleted elements are not written to storage.
